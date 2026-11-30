@@ -122,14 +122,14 @@ namespace Andromeda {
          * @param vao The ID of the vertex array object.
          * @param indexCount The number of indices to render.
          */
-        void drawIndexed(u32 vao, u32 indexCount, u32 indexOffset = 0) override;
+        void drawIndexed(VertexInputHandle vao, u32 indexCount, u32 indexOffset = 0) override;
 
         /**
          * @brief Executes a non-indexed draw command using the specified vertex array.
          * @param vao The ID of the vertex array object.
          * @param vertexCount The number of vertices to render.
          */
-        void drawArrays(u32 vao, u32 vertexCount) override;
+        void drawArrays(VertexInputHandle vao, u32 vertexCount) override;
 
         /**
          * @brief Reads a rectangle of a framebuffer's first color attachment back into CPU memory.
@@ -175,7 +175,7 @@ namespace Andromeda {
          * @brief Generates an empty Vertex Array Object (VAO).
          * @return The VAO handle.
          */
-        u32 createEmptyVAO() override;
+        VertexInputHandle createEmptyVAO() override;
 
         /**
          * @brief Clears the specified buffers with a given color.
@@ -222,7 +222,7 @@ namespace Andromeda {
          * @brief Deletes a vertex array object from the GPU.
          * @param vao The VAO ID to delete.
          */
-        void deleteVertexArrays(u32 vao) override;
+        void deleteVertexArrays(VertexInputHandle vao) override;
 
         /**
          * @brief Retrieves the location of a uniform variable within a shader.
@@ -358,6 +358,6 @@ namespace Andromeda {
     private:
         RenderPassSpecs m_CurrentSpecs; ///< Pipeline state (culling, depth test, blend, rasterizer mode) applied by the last setRenderPassSpecs() call.
         bool m_IsFirstContextInit = true; ///< Guards one-time global GL state setup in initRenderContext().
-        u32 m_AttributelessVAO = 0; ///< Lazily-created, permanently empty VAO shared by all attributeless instanced draws (see drawInstanced()); 0 until first use.
+        VertexInputHandle m_AttributelessVAO{};
     };
 }

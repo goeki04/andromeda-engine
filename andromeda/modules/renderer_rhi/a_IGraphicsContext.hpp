@@ -68,20 +68,21 @@ namespace Andromeda {
 		/** @brief Applies pipeline state (culling, depth test, blend, raster mode) for the next draws. */
 		virtual void setRenderPassSpecs(const RenderPassSpecs& specs) = 0;
 
+
 		/**
 		 * @brief Issues an indexed draw call.
 		 * @param vaoID The vertex array to draw from.
 		 * @param indexCount Number of indices to render.
 		 */
 		/** @param indexOffset First index to draw, for rendering one Submesh out of a shared index buffer. */
-		virtual void drawIndexed(u32 vaoID, u32 indexCount, u32 indexOffset = 0) = 0;
+		virtual void drawIndexed(VertexInputHandle vao, u32 indexCount, u32 indexOffset = 0) = 0;
 
 		/**
 		 * @brief Issues a non-indexed draw call.
 		 * @param vao The vertex array to draw from.
 		 * @param vertexCount Number of vertices to render.
 		 */
-		virtual void drawArrays(u32 vao, u32 vertexCount) = 0;
+		virtual void drawArrays(VertexInputHandle vao, u32 vertexCount) = 0;
 
 		/** @brief Binds a set of textures to their target slots for the active shader. */
 		virtual void bindTextures(std::span<const TextureBinding> texture) = 0;
@@ -135,7 +136,7 @@ namespace Andromeda {
 		/** @brief Creates a framebuffer matching the given specification. */
 		virtual std::unique_ptr<RHIFramebuffer> createFramebuffer(const FramebufferSpecification& specs) = 0;
 		/** @brief Creates an empty vertex array object (e.g. for attribute-less / SSBO-driven draws). */
-		virtual u32 createEmptyVAO() = 0;
+		virtual VertexInputHandle createEmptyVAO() = 0;
 
 		/** @brief Clears the selected buffers to a specific color. */
 		virtual void clear(ClearFlags flags, const vec4& color) = 0;
@@ -153,7 +154,7 @@ namespace Andromeda {
 		virtual void setViewport(i32 vpPosX, i32 vpPosY, u32 vpWidth, u32 vpHeight) = 0;
 
 		/** @brief Deletes a vertex array object. */
-		virtual void deleteVertexArrays(u32 vao) = 0;
+		virtual void deleteVertexArrays(VertexInputHandle vao) = 0;
 
 		/** @brief Looks up the location of a named uniform within a shader program. */
 		virtual i32 getUniformLocation(ShaderProgramHandle shader, const std::string& name) = 0;

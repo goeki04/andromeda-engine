@@ -169,7 +169,7 @@ namespace Andromeda {
 
 		ECS::Entity m_SelectedForHighlighting = ECS::INVALID_ENTITY_ID; ///< Entity currently drawn with a selection outline.
 		vec2 m_TexelSize = vec2(0.0, 0.0);                         ///< Reciprocal of the render-target size, for screen-space effects.
-		u32 m_CubeVao = 0;                                         ///< VAO of the unit cube used for cubemap baking/skybox.
+		VertexInputHandle m_CubeVao{};
 
 		bool m_WireframeActive = false;                           ///< Whether geometry is currently drawn in wireframe mode.
 		MeshGPUHandle cubemapGpuHandle;                           ///< GPU buffers for the cube mesh used during IBL baking.

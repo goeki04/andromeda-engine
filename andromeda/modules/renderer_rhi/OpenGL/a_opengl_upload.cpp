@@ -5,10 +5,10 @@
 namespace Andromeda {
     void createMesh(MeshGPUHandle& glMesh,const Mesh& mesh)
     {
-        glGenVertexArrays(1, &glMesh.vao);
+        glGenVertexArrays(1, &glMesh.vao.apiID);
         glGenBuffers(1, &glMesh.vbo);
         glGenBuffers(1, &glMesh.ebo);
-        glBindVertexArray(glMesh.vao);
+        glBindVertexArray(glMesh.vao.apiID);
         glBindBuffer(GL_ARRAY_BUFFER, glMesh.vbo);
         glBufferData(GL_ARRAY_BUFFER,
             mesh.vertexbuffer.size() * sizeof(Vertex),
@@ -34,10 +34,10 @@ namespace Andromeda {
     }
 
     void destroyMesh(MeshGPUHandle& glMesh) {
-        glDeleteVertexArrays(1, &glMesh.vao);
+        glDeleteVertexArrays(1, &glMesh.vao.apiID);
         glDeleteBuffers(1, &glMesh.vbo);
         glDeleteBuffers(1, &glMesh.ebo);
-        glMesh.vao = 0;
+        glMesh.vao = {};
         glMesh.vbo = 0;
         glMesh.ebo = 0;
         glMesh.indexCount = 0;

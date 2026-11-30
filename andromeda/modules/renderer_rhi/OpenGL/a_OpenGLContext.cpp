@@ -342,9 +342,9 @@ namespace Andromeda {
 
         m_IsFirstContextInit = false;
     }
-    void OpenGLContext::drawIndexed(u32 vao, u32 indexCount, u32 indexOffset)
+    void OpenGLContext::drawIndexed(const VertexInputHandle vao, u32 indexCount, u32 indexOffset)
     {
-        glBindVertexArray(vao);
+        glBindVertexArray(vao.apiID);
         // The offset is a byte offset into the bound element buffer, not an index count.
         const auto byteOffset = static_cast<GLintptr>(indexOffset) * static_cast<GLintptr>(sizeof(u32));
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT,
@@ -375,10 +375,10 @@ namespace Andromeda {
         return std::make_unique<RHIFramebuffer>(specs);
     }
 
-    void OpenGLContext::deleteVertexArrays(const u32 vao)
+    void OpenGLContext::deleteVertexArrays(const VertexInputHandle vao)
     {
-        if (vao != 0) {
-            glDeleteVertexArrays(1, &vao);
+        if (vao.isValid()) {
+            glDeleteVertexArrays(1, &vao.apiID);
         }
     }
 
@@ -435,10 +435,10 @@ namespace Andromeda {
         glBindFramebuffer(GL_FRAMEBUFFER, targetID);
     }
 
-    u32 OpenGLContext::createEmptyVAO()
+    VertexInputHandle OpenGLContext::createEmptyVAO()
     {
-        u32 vao = 0;
-        glGenVertexArrays(1, &vao);
+        VertexInputHandle vao;
+        glGenVertexArrays(1, &vao.apiID);
         return vao;
     }
 
@@ -489,9 +489,9 @@ namespace Andromeda {
                    static_cast<GLsizei>(vpWidth), static_cast<GLsizei>(vpHeight));
     }
 
-    void OpenGLContext::drawArrays(u32 vao, u32 vertexCount)
+    void OpenGLContext::drawArrays(const VertexInputHandle vao, u32 vertexCount)
     {
-        glBindVertexArray(vao);
+        glBindVertexArray(vao.apiID);
         glDrawArrays(GL_TRIANGLES, 0, vertexCount);
         glBindVertexArray(0);
     }
@@ -604,10 +604,10 @@ namespace Andromeda {
         // Core profile requires a bound VAO for any draw call, even attributeless ones. Lazily
         // create a single empty VAO the first time it's needed and reuse it for every subsequent
         // attributeless instanced draw, instead of leaking the VAO concept into the caller/interface.
-        if (m_AttributelessVAO == 0) {
+        if (!m_AttributelessVAO.isValid()) {
             m_AttributelessVAO = createEmptyVAO();
         }
-        glBindVertexArray(m_AttributelessVAO);
+        glBindVertexArray(m_AttributelessVAO.apiID);
 
         GLenum glMode = translateDrawModeToOpenGL(mode);
         glDrawArraysInstanced(glMode, static_cast<GLint>(firstVertex), static_cast<GLsizei>(vertexCount), static_cast<GLsizei>(instanceCount));

@@ -125,7 +125,7 @@ namespace Andromeda {
          * @param meshID The unique identifier of the mesh.
          * @return The OpenGL VAO ID.
          */
-        [[nodiscard]] u32 getMeshVaoByID(u32 meshID) const;
+        [[nodiscard]] VertexInputHandle getMeshVaoByID(u32 meshID) const;
 
         /**
          * @brief Retrieves the number of indices for a given mesh, required for glDrawElements.

@@ -118,11 +118,11 @@ namespace Andromeda
 
         const std::string materialName = "PBRMaterial";
 
-        const u32 vao = m_ResourceManager->getMeshVaoByID(meshID);
+        const VertexInputHandle vao = m_ResourceManager->getMeshVaoByID(meshID);
         const u32 indexCount = m_ResourceManager->getMeshIndexSizeByID(meshID);
         const auto material = m_ResourceManager->getMaterial(materialName);
 
-        if (vao == 0 || !material)
+        if (!vao.isValid() || !material)
         {
             A_WARN("No Vao with ID {} or Material with name '{}' found", meshID, materialName);
             return;

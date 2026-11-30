@@ -88,6 +88,16 @@ namespace Andromeda {
     };
 
     /**
+     * @struct VertexInputHandle
+     * @brief An opaque handle to the vertex input state of a mesh (e.g. an OpenGL VAO).
+     */
+    struct VertexInputHandle {
+        u32 apiID = 0; ///< Backend-specific vertex input id; 0 = not created.
+
+        [[nodiscard]] bool isValid() const { return apiID != 0; }
+    };
+
+    /**
      * @struct TextureBinding
      * @brief Associates a texture with a specific GPU binding slot.
      */

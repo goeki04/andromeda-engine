@@ -278,7 +278,7 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         }
     }
 
-    u32 ResourceManager::getMeshVaoByID(const u32 meshID) const
+    VertexInputHandle ResourceManager::getMeshVaoByID(const u32 meshID) const
     {
 		auto it = m_GPUMeshes.find(meshID);
 		if (it != m_GPUMeshes.end())
@@ -286,10 +286,10 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
 			return it->second.vao;
 		}
         A_WARN("Mesh ID {} not found!", meshID);
-        return 0;
+        return VertexInputHandle{};
     }
 
-    u32 ResourceManager::getMeshIndexSizeByID(const u32 meshID) const {
+	u32 ResourceManager::getMeshIndexSizeByID(const u32 meshID) const {
 		auto it = m_Meshes.find(meshID);
         if (it != m_Meshes.end())
         {

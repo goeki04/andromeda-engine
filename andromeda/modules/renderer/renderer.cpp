@@ -539,10 +539,10 @@ namespace Andromeda {
                 const auto& transform = transformPool.get(e);
                 
                 auto material = m_ResourceManager->getMaterial(materialComp.materialName);
-                u32 vao = m_ResourceManager->getMeshVaoByID(meshComp.meshID);
+                const VertexInputHandle vao = m_ResourceManager->getMeshVaoByID(meshComp.meshID);
                 u32 indexCount = m_ResourceManager->getMeshIndexSizeByID(meshComp.meshID);
 
-                if (material && vao != 0) [[likely]] {
+                if (material && vao.isValid()) [[likely]] {
                     Generated::ObjectBuffer objData;
                     objData.model = transform.modelMatrix();
                     mutableObjectUBO.setData(&objData, sizeof(Generated::ObjectBuffer));
@@ -609,10 +609,10 @@ namespace Andromeda {
             const auto& transform = handle.get<Component::Transform>();
 
             auto material = m_ResourceManager->getMaterial("SelectionMaterial");
-            u32 vao = m_ResourceManager->getMeshVaoByID(meshComp.meshID);
+            const VertexInputHandle vao = m_ResourceManager->getMeshVaoByID(meshComp.meshID);
             u32 indexCount = m_ResourceManager->getMeshIndexSizeByID(meshComp.meshID);
 
-            if (material && vao != 0) {
+            if (material && vao.isValid()) {
                 RenderPassSpecs specs;
                 specs.rasterizerMode = RasterizerMode::Fill;
                 specs.cullMode = CullMode::None;

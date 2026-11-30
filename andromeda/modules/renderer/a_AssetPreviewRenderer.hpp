@@ -45,7 +45,7 @@ namespace Andromeda
         std::unique_ptr<RHIFramebuffer> m_PreviewResolveFbo;
         std::unique_ptr<RHIFramebuffer> m_PreviewPostFbo;
         std::unordered_map<u32, Texture> m_PreviewTextures;
-        u32 m_FullscreenVao = 0;
+        VertexInputHandle m_FullscreenVao{};
         Texture m_TextureAtlas;
         ResourceManager* m_ResourceManager;
         FrameConstants* m_FrameConstants;
