@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 
 #include "a_rhi_types.hpp"
+#include "OpenGL/a_opengl_bindings.hpp"
 
 using namespace Andromeda;
 
-// BufferUsageToGL is a pure, backend-agnostic enum -> OpenGL token mapping.
+// BufferUsageToGL is a pure enum -> OpenGL token mapping owned by the OpenGL backend.
 // Constexpr, so we can even verify it at compile time.
 
 static_assert(BufferUsageToGL(BufferUsage::StaticDraw) == 0x88E4u,
