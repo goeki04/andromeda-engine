@@ -59,6 +59,7 @@ namespace Andromeda::Gui {
             return text.substr(0, end) + ellipsis;
         }
 
+        // ReSharper disable once CppDoxygenUnresolvedReference
         /**
          * @brief Splits a label over at most two lines, shortening the second if it still overflows.
          *

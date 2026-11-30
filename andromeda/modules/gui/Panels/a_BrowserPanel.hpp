@@ -98,7 +98,6 @@ namespace Andromeda::Gui {
         /**
          * @brief Processes interaction and state for an individual device tile.
          * @param ctx Reference to the editor context.
-         * @param device The device record to process.
          * @param idx The index of the device.
          * @return True if the tile was clicked, false otherwise.
          */
@@ -110,7 +109,7 @@ namespace Andromeda::Gui {
          * @param tile The tile being dragged.
          * @param iconSize The size of the icon being dragged.
          */
-        void handleDragAndDrop(EditorContext& ctx, const Tile& tile, ImVec2 iconSize);
+        static void handleDragAndDrop(EditorContext& ctx, const Tile& tile, ImVec2 iconSize);
 
         /**
          * @brief Performs low-level ImGui drawing for the tile's icon, text, and highlights.
