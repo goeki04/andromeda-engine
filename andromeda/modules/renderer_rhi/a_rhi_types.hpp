@@ -126,4 +126,11 @@ namespace Andromeda {
         const void* dataPtr; ///< Pointer to the raw bytes to upload; must stay valid for the duration of the upload call.
         ShaderDataType type; ///< The value's platform-agnostic data type.
     };
+
+    /**
+     * @brief Opaque texture handle for the GUI backend (ImTextureID).
+     * @details OpenGL: GL texture name, Vulkan: VkDescriptorSet, D3D12: GPU descriptor handle.
+     *          0 means "no texture".
+     */
+    using GuiTextureHandle = u64;
 }

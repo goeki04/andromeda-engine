@@ -127,6 +127,9 @@ namespace Andromeda {
 		 */
 		Texture getFinalSceneViewportTexture() const;
 
+		/** @brief GUI handle of the final, post-processed viewport image, for ImGui::Image. */
+		[[nodiscard]] GuiTextureHandle getFinalSceneViewportGuiHandle() const;
+
 		/**
 		 * @brief Requests a (debounced) resize of the render targets to a new viewport size.
 		 * @param newSize The requested new size in pixels.

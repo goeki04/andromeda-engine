@@ -145,16 +145,16 @@ namespace Andromeda::Gui {
 
         /**
          * @brief Renders the wireframe toggle button.
-         * @param textureID The cached texture ID for the wireframe icon.
+         * @param icon GUI handle of the wireframe icon.
          */
-        void drawWireframeControl(const u32& textureID);
+        void drawWireframeControl(const GuiTextureHandle icon);
 
         /**
          * @brief Master function that composes and draws the entire 2D overlay on top of the 3D viewport.
-         * @param textureID The texture ID for the standalone wireframe button.
+         * @param wireframeIcon GUI handle of the icon for the standalone wireframe button.
          * @param textureHandles The texture collection for the transform tools.
          */
-        void drawViewportOverlay(const u32& textureID, const TransformIcons& textureHandles);
+        void drawViewportOverlay(const GuiTextureHandle wireframeIcon, const TransformIcons& textureHandles);
 
         /**
          * @brief Maps screen-space mouse coordinates to viewport-local coordinates for raycasting.

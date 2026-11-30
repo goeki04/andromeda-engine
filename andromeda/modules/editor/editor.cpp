@@ -95,7 +95,7 @@ namespace Andromeda::Editor {
 
         m_VpDrawInfo.camData = &m_SceneManager->m_EditorCamData;
         m_VpDrawInfo.framebufferSize = viewportSize;
-        m_VpDrawInfo.postProcessingFboTexture = m_Renderer->getFinalSceneViewportTexture();
+        m_VpDrawInfo.postProcessingImage = m_Renderer->getFinalSceneViewportGuiHandle();
         m_EditorContext.viewportDrawInfo = &m_VpDrawInfo;
         m_GuiRenderer.update(m_EditorContext);
     }

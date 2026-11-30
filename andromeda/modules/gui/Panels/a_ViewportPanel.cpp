@@ -15,21 +15,21 @@ namespace Andromeda::Gui {
             m_SelectedEntity.id = event.entity;
             });
 
-        std::array textureIDs = {
-            ctx.resourceManager->getEditorIconID("translate"),
-            ctx.resourceManager->getEditorIconID("scale"),
-            ctx.resourceManager->getEditorIconID("rotate"),
-            ctx.resourceManager->getEditorIconID("select")
+        std::array icons = {
+            ctx.resourceManager->getEditorIcon("translate"),
+            ctx.resourceManager->getEditorIcon("scale"),
+            ctx.resourceManager->getEditorIcon("rotate"),
+            ctx.resourceManager->getEditorIcon("select")
         };
 
-        for(i32 i = 0; i < textureIDs.size(); i++)
+        for(i32 i = 0; i < icons.size(); i++)
         {
-            if (textureIDs[i] == 0)
+            if (icons[i] == 0)
             {
                 A_ERROR("Viewport icon not found (index {})", i);
                 return;
             }
-            m_TextureHandles.handles[i] = static_cast<ImTextureID>(static_cast<intptr_t>(textureIDs[i]));
+            m_TextureHandles.handles[i] = static_cast<ImTextureID>(icons[i]);
         }
     }
     
@@ -256,8 +256,8 @@ namespace Andromeda::Gui {
             }
         }
     }
-    void ViewportPanel::drawWireframeControl(const u32& textureID) {
-        const ImTextureID imguiID = static_cast<ImTextureID>(static_cast<intptr_t>(textureID));
+    void ViewportPanel::drawWireframeControl(const GuiTextureHandle icon) {
+        const ImTextureID imguiID = static_cast<ImTextureID>(icon);
         constexpr auto childSize = ImVec2(32, 32);
 
         const ImVec2 screenPos = ImGui::GetCursorScreenPos();
@@ -291,7 +291,7 @@ namespace Andromeda::Gui {
         }
     }
 
-    void ViewportPanel::drawViewportOverlay(const u32& textureID, const TransformIcons& textureHandles) {
+    void ViewportPanel::drawViewportOverlay(const GuiTextureHandle wireframeIcon, const TransformIcons& textureHandles) {
         const ImVec2 startPos = ImGui::GetCursorStartPos();
 
         const float availableWidth = ImGui::GetContentRegionAvail().x;
@@ -310,7 +310,7 @@ namespace Andromeda::Gui {
             setOverlayStyle();
 
             ImGui::SetCursorPos(ImVec2(padding, 11.0f));
-            drawWireframeControl(textureID);
+            drawWireframeControl(wireframeIcon);
 
             constexpr float btnSize = 28.0f;
             constexpr float btnSpacing = 10.0f;
@@ -353,7 +353,7 @@ namespace Andromeda::Gui {
         const ImVec2 currentSize = ImGui::GetContentRegionAvail();
         ctx.layout.viewportSize = vec2(currentSize.x, currentSize.y);
 
-        ImGui::Image(drawInfo.postProcessingFboTexture.textureID,
+        ImGui::Image(static_cast<ImTextureID>(drawInfo.postProcessingImage),
             currentSize, ImVec2(0, 1), ImVec2(1, 0));
 
         const ImVec2 rectMin = ImGui::GetItemRectMin();
@@ -366,9 +366,9 @@ namespace Andromeda::Gui {
         };
         m_ImageRect = vpDimension;
         updateImGuiMousePos(vpDimension, ctx, drawInfo);
-        const u32 id = ctx.resourceManager->getEditorIconID("box");
+        const GuiTextureHandle boxIcon = ctx.resourceManager->getEditorIcon("box");
 
-        drawViewportOverlay(id, m_TextureHandles);
+        drawViewportOverlay(boxIcon, m_TextureHandles);
     }
     void ViewportPanel::handleViewportInput(const ViewportDrawInfo& drawInfo)
     {

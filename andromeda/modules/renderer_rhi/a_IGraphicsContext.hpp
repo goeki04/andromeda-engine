@@ -195,6 +195,16 @@ namespace Andromeda {
 
 		/** @brief Allocates GPU memory for a pre-configured texture (must run on the render thread). */
 		virtual void allocateTexture(Texture& texture) = 0;
+
+		/**
+		 * @brief Creates a 2D texture and fills it with pixel data in one step.
+		 * @param texture Pre-configured texture (size, format, sampler); receives the backend handle.
+		 * @param pixels Tightly packed rows matching @c texture.internalFormat, first row first.
+		 * @param generateMipmaps Whether to build the full mip chain after the upload. Needed for
+		 *                        min filters that sample mips (Billinear/Trillinear).
+		 */
+		virtual void uploadTexture(Texture& texture, const void* pixels, bool generateMipmaps) = 0;
+
 		virtual void destroyTexture(Texture& texture) = 0;
 		/**
 		 * @brief Creates and allocates a new texture of the given size, sampler and format.
@@ -208,6 +218,13 @@ namespace Andromeda {
 
 		/** @brief Generates the mipmap chain for the currently bound texture of the given type. */
 		virtual void generateMipmap(TextureType type) = 0;
+
+		/**
+		 * @brief Turns a texture into a handle the GUI backend can draw (ImGui::Image / AddImage).
+		 * @param tex The texture to show.
+		 * @return The backend-specific GUI handle, or 0 if the texture has not been allocated.
+		 */
+		[[nodiscard]] virtual GuiTextureHandle getGuiTextureHandle(const Texture& tex) const = 0;
 		/// <summary>
 		/// This should be optimized in future and is DEFINITELY not the way to go. Instead of storing uniform locations we should use SPIRV-Reflect.
 		/// </summary>

@@ -235,11 +235,11 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         }
 }
 
-    u32 ResourceManager::getEditorIconID(const std::string& name)
+    GuiTextureHandle ResourceManager::getEditorIcon(const std::string& name)
     {
         auto it = m_EditorIcons.find(name);
         if (it != m_EditorIcons.end()) {
-            return it->second.id;
+            return m_GraphicsContext ? m_GraphicsContext->getGuiTextureHandle(it->second) : 0;
         }
         throw std::runtime_error("Icon not found: " + name + "!");
     }
@@ -271,10 +271,15 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         filter[0] = ".png";
         filter[1] = ".jpg";
         const std::vector<std::string> paths = Filesystem::getAllFilesInDirectory(ASSET_PATH "icons/editor", filter);
+        // UI icons are drawn at their native size: no mips, no tiling.
+        SamplerState iconSampler;
+        iconSampler.minFilter = FilterModeMin::Linear;
+        iconSampler.magFilter = FilterModeMag::Linear;
+
         for (auto& v : paths)
         {
             std::string fileName = Filesystem::getFileName(v);
-            m_EditorIcons[fileName] = CreateOpenGLTexture(v.c_str());
+            m_EditorIcons[fileName] = loadTextureFromFile(v.c_str(), iconSampler, TextureFormat::RGBA8_UNORM);
         }
     }
 
@@ -368,103 +373,62 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         return m_MeshNames;
     }
 
-    // TODO(rhi): this function and loadModelTexture below call OpenGL directly, which no
-    // other part of this module does - everything else goes through IGraphicsContext. It
-    // works today because renderer_rhi has exactly one backend and the GL context is already
-    // current by the time ResourceManager::start() runs, but it is a hole in the abstraction
-    // that modules/renderer_rhi exists to provide.
-    //
-    // It becomes a real problem at either of these points, whichever comes first:
-    //   - a second backend (Vulkan/D3D), where these calls simply do not exist;
-    //   - the texture cooker, where glTexImage2D has to become glCompressedTexImage2D for
-    //     BC-compressed assets, and the format/mip handling belongs behind the interface.
-    //
-    // Routing it through the RHI needs three things:
-    //   1. WrapMode::Repeat in a_samplerState.hpp - only ClampToEdge exists, so the REPEAT
-    //      that surface textures need cannot be expressed. The GL mapping in
-    //      a_opengl_sampler.hpp already treats anything else as GL_REPEAT.
-    //   2. allocateTexture() taking pixel data and a "generate mipmaps" flag; right now it
-    //      passes nullptr and can only reserve storage.
-    //   3. An IGraphicsContext for the ResourceManager - the open question, and the reason
-    //      this is still here. The context is created in Renderer::initRenderer(), but
-    //      main.cpp starts resourceManager before renderer, so there is none at start()
-    //      time. Either the ResourceManager gets one wired in from main.cpp, or texture
-    //      loading moves out of here into something the renderer owns.
-    // GLtexture itself does not leak outwards - getEditorIconID returns a u32 -
-    // so the change stays inside this module plus the two rhi files.
-    GLtexture ResourceManager::CreateOpenGLTexture(const char* path)
+    // Editor icons and model textures go through IGraphicsContext::uploadTexture(). The
+    // context is created in main.cpp and handed in before start(); its GL state is already
+    // usable at that point because WindowManager has made the native context current.
+    // Still open: the texture cooker - BC-compressed assets need a compressed upload path
+    // behind the interface.
+    Texture ResourceManager::loadTextureFromFile(const char* path, const SamplerState& sampler, const TextureFormat format)
     {
-        GLtexture texture;
+        Texture texture;
+        if (!m_GraphicsContext) {
+            A_WARN("No graphics context set, texture not uploaded: {}", path);
+            return texture;
+        }
+
         i32 w, h, channels;
         unsigned char* pixels = stbi_load(path, &w, &h, &channels, 4);
         if (!pixels) {
-            const std::string log = stbi_failure_reason();
-            throw std::runtime_error("Failed to load image: " + log);
+            A_WARN("Texture could not be loaded ({}): {}", stbi_failure_reason(), path);
+            return texture;
         }
 
-        texture.w = w; texture.h = h;
+        texture.width = static_cast<u32>(w);
+        texture.height = static_cast<u32>(h);
+        texture.channels = 4;
+        texture.internalFormat = format;
+        texture.sampler = sampler;
 
-        glGenTextures(1, &texture.id);
-        glBindTexture(GL_TEXTURE_2D, texture.id);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        const bool needsMips = sampler.minFilter == FilterModeMin::Billinear
+                            || sampler.minFilter == FilterModeMin::Trillinear;
+        m_GraphicsContext->uploadTexture(texture, pixels, needsMips);
 
         stbi_image_free(pixels);
         return texture;
     }
 
-
-    // See the TODO(rhi) above CreateOpenGLTexture: the raw GL calls below belong behind
-    // IGraphicsContext for the same reasons.
     u32 ResourceManager::loadModelTexture(const std::string& path, const bool srgb)
     {
         if (path.empty()) {
             return 0;
         }
         if (const auto it = m_ModelTextures.find(path); it != m_ModelTextures.end()) {
-            return it->second.id;
+            return it->second.textureID;
         }
-
-        GLtexture texture;
-        i32 w, h, channels;
-        unsigned char* pixels = stbi_load(path.c_str(), &w, &h, &channels, 4);
-        if (!pixels) {
-            A_WARN("Model texture could not be loaded ({}): {}", stbi_failure_reason(), path);
-            m_ModelTextures.emplace(path, GLtexture{}); // remember the failure, do not retry every frame
-            return 0;
-        }
-
-        texture.w = w;
-        texture.h = h;
-
-        glGenTextures(1, &texture.id);
-        glBindTexture(GL_TEXTURE_2D, texture.id);
 
         // Surface textures repeat and are minified far more often than icons, so they need
         // wrapping and mipmaps - without them distant geometry aliases badly.
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        SamplerState surfaceSampler;
+        surfaceSampler.minFilter = FilterModeMin::Trillinear;
+        surfaceSampler.magFilter = FilterModeMag::Linear;
+        surfaceSampler.wrapS = WrapMode::Repeat;
+        surfaceSampler.wrapT = WrapMode::Repeat;
 
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, srgb ? GL_SRGB8_ALPHA8 : GL_RGBA8, w, h, 0,
-                     GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-        glGenerateMipmap(GL_TEXTURE_2D);
-        glBindTexture(GL_TEXTURE_2D, 0);
-
-        stbi_image_free(pixels);
-
-        // GLtexture owns its GL object and is move-only, so the id is read before handing it
-        // over - after the move the local copy is reset to 0.
-        const u32 id = texture.id;
-        m_ModelTextures.emplace(path, std::move(texture));
-        return id;
+        // A failed load is cached too (textureID 0), so it is not retried every frame.
+        const Texture texture = loadTextureFromFile(path.c_str(), surfaceSampler,
+            srgb ? TextureFormat::RGBA8_SRGB : TextureFormat::RGBA8_UNORM);
+        m_ModelTextures.emplace(path, texture);
+        return texture.textureID;
     }
     /**
      * @brief Records what one imported material declares, so the renderer can build it later.
@@ -710,17 +674,25 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         }
         m_RhiShaders.clear();
         m_Materials.clear();
+        for (auto* textures : { &m_EditorIcons, &m_ModelTextures }) {
+            for (Texture& texture : *textures | std::views::values) {
+                if (texture.textureID != 0) {
+                    ctx->destroyTexture(texture);
+                }
+            }
+            textures->clear();
+        }
     }
 
-    u32 ResourceManager::getPreviewTextureID(const u32 meshID) const
+    GuiTextureHandle ResourceManager::getPreviewImage(const u32 meshID) const
     {
-        const auto it = m_PreviewTextureIDs.find(meshID);
-        return it != m_PreviewTextureIDs.end() ? it->second : 0;
+        const auto it = m_PreviewImages.find(meshID);
+        return it != m_PreviewImages.end() ? it->second : 0;
     }
 
-    void ResourceManager::setPreviewTextureID(const u32 meshID, const u32 textureID)
+    void ResourceManager::setPreviewImage(const u32 meshID, const GuiTextureHandle image)
     {
-        m_PreviewTextureIDs[meshID] = textureID;
+        m_PreviewImages[meshID] = image;
     }
 
     ProjectSettings& ResourceManager::getProjectSettings() {

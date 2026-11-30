@@ -98,7 +98,7 @@ namespace Andromeda
         Texture outdated = hadPrevious ? previous->second : Texture{};
 
         m_PreviewTextures[meshID] = tex;
-        m_ResourceManager->setPreviewTextureID(meshID, tex.textureID);
+        m_ResourceManager->setPreviewImage(meshID, m_RenderContext->getGuiTextureHandle(tex));
 
         if (hadPrevious) {
             // Safe to delete right away rather than at the end of the frame, because the
@@ -179,7 +179,7 @@ namespace Andromeda
             m_RenderContext->destroyTexture(texture);
             // The resource manager hands these ids to the asset browser, so clear them here
             // too - a stale id outlives the texture and OpenGL reuses deleted names.
-            m_ResourceManager->setPreviewTextureID(meshID, 0);
+            m_ResourceManager->setPreviewImage(meshID, 0);
         }
         m_PreviewTextures.clear();
     }

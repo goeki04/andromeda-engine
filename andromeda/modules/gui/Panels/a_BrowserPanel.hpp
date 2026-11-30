@@ -48,7 +48,7 @@ namespace Andromeda::Gui {
             const AssetManagement::AssetRecord& asset; ///< The registry entry this tile shows.
             u32 meshID;             ///< Loaded mesh of the asset, only valid if hasMesh is set.
             bool hasMesh;           ///< False if no mesh was loaded for the file (0 is a valid mesh ID).
-            u32 texID;              ///< GPU texture handle of the rendered model preview, 0 if there is none yet.
+            GuiTextureHandle image; ///< GUI handle of the rendered model preview, 0 if there is none yet.
             i32 index;              ///< Index of the asset in the registry's record list.
 
             /**

@@ -288,12 +288,12 @@ namespace Andromeda::Gui {
         ImGui::PushID(idx);
         ImGui::BeginGroup();
 
-        // No preview yet (or no mesh loaded for this file) leaves texID at 0, and
+        // No preview yet (or no mesh loaded for this file) leaves image at 0, and
         // drawTileVisuals() draws a plain box in its place.
         u32 meshID = 0;
         const bool hasMesh = ctx.resourceManager->tryGetMeshIDByGuid(asset.guid, meshID);
-        const u32 texID = hasMesh ? ctx.resourceManager->getPreviewTextureID(meshID) : 0;
-        Tile tile{ asset, meshID, hasMesh, texID, idx, texID != 0 };
+        const GuiTextureHandle image = hasMesh ? ctx.resourceManager->getPreviewImage(meshID) : 0;
+        Tile tile{ asset, meshID, hasMesh, image, idx, image != 0 };
         // Two lines are reserved whether or not the name needs them: with a per-tile height the
         // grid rows would be as tall as their tallest tile, so a single long name would space out
         // the whole row. A few pixels of slack under short names is the cheaper trade.
@@ -398,11 +398,11 @@ namespace Andromeda::Gui {
     }
 
     void BrowserPanel::drawTileVisuals(ImDrawList* dl, const Tile& tile) {
-        if (tile.texID == 0) {
+        if (tile.image == 0) {
             dl->AddRectFilled(tile.pMin, tile.pMax, IM_COL32(45, 50, 70, 255), 4.0f);
         }
         else {
-            dl->AddImage(static_cast<ImTextureID>(static_cast<intptr_t>(tile.texID)),
+            dl->AddImage(static_cast<ImTextureID>(tile.image),
               tile.pMin, tile.pMax, tileUV0(tile.flipV), tileUV1(tile.flipV));
         }
 
@@ -448,7 +448,7 @@ namespace Andromeda::Gui {
             }
 
             ImVec2 previewSize = iconSize * 0.8f;
-            ImGui::GetForegroundDrawList()->AddImage(static_cast<ImTextureID>(static_cast<intptr_t>(tile.texID)),
+            ImGui::GetForegroundDrawList()->AddImage(static_cast<ImTextureID>(tile.image),
                 ImGui::GetMousePos() - (previewSize * 0.5f),
                 ImGui::GetMousePos() + (previewSize * 0.5f),
                 tileUV0(tile.flipV), tileUV1(tile.flipV), IM_COL32(255, 255, 255, 150));

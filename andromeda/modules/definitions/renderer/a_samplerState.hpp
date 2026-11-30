@@ -32,7 +32,8 @@ namespace Andromeda {
 	 * @brief Behavior for texture coordinates outside the [0,1] range.
 	 */
 	enum class WrapMode {
-		ClampToEdge ///< Coordinates are clamped to the edge texels.
+		ClampToEdge, ///< Coordinates are clamped to the edge texels.
+		Repeat       ///< Coordinates wrap around, tiling the texture.
 	};
 
 	/**

@@ -177,6 +177,9 @@ namespace Andromeda {
          */
         VertexInputHandle createEmptyVAO() override;
 
+        /** @brief For the OpenGL ImGui backend, ImTextureID is simply the GL texture name. */
+        [[nodiscard]] GuiTextureHandle getGuiTextureHandle(const Texture& tex) const override;
+
         /**
          * @brief Clears the specified buffers with a given color.
          * @param flags The buffers to clear (Color, Depth, Stencil).
@@ -301,6 +304,8 @@ namespace Andromeda {
          * successful execution, the object receives a valid API-assigned textureID.
          */
         void allocateTexture(Texture& texture) override;
+
+        void uploadTexture(Texture& texture, const void* pixels, bool generateMipmaps) override;
 
         void destroyTexture(Texture& texture) override;
 

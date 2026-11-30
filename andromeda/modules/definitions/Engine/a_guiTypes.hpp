@@ -6,7 +6,7 @@
  */
 
 #include "a_primitives.hpp"
-#include "a_texture.hpp"
+#include "a_rhi_types.hpp"
 namespace Andromeda::amath { struct CameraData; }
 
 namespace Andromeda::Gui {
@@ -25,10 +25,10 @@ namespace Andromeda::Gui {
      */
     struct ViewportDrawInfo {
         /** @brief Constructs an empty draw info with no camera and a zero-sized framebuffer. */
-        ViewportDrawInfo() : camData(nullptr), postProcessingFboTexture(0), framebufferSize(0.0f, 0.0f){}
+        ViewportDrawInfo() : camData(nullptr), postProcessingImage(0), framebufferSize(0.0f, 0.0f){}
 
         amath::CameraData* camData;               ///< Non-owning pointer to the camera that produced this frame.
-        Texture postProcessingFboTexture;         ///< RHI handle for the final, post-processed scene color texture.
+        GuiTextureHandle postProcessingImage;     ///< GUI handle of the final, post-processed scene image.
         vec2 framebufferSize;                     ///< Dimensions, in pixels, of the rendered framebuffer/viewport.
     };
 }

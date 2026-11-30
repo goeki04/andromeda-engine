@@ -564,6 +564,26 @@ namespace Andromeda {
         glBindTexture(target, 0);
     }
 
+    void OpenGLContext::uploadTexture(Texture& texture, const void* pixels, const bool generateMipmaps)
+    {
+        glGenTextures(1, &texture.textureID);
+        glBindTexture(GL_TEXTURE_2D, texture.textureID);
+
+        const GLTextureFormat format = GLtexture::ConvertFormat(texture.internalFormat);
+        // Rows from stb_image are tightly packed; the default alignment of 4 would skew
+        // any texture whose row size is not a multiple of four bytes.
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, format.internalFormat,
+            static_cast<GLsizei>(texture.width), static_cast<GLsizei>(texture.height),
+            0, format.dataFormat, format.dataType, pixels);
+
+        GLSampler(texture.sampler).Apply();
+        if (generateMipmaps) {
+            glGenerateMipmap(GL_TEXTURE_2D);
+        }
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
     void OpenGLContext::destroyTexture(Texture& texture)
     {
         glDeleteTextures(1, &texture.textureID);
@@ -585,6 +605,11 @@ namespace Andromeda {
     {
         GLuint target = GLSampler::textureTypeToGLTextureTarget(type);
         glGenerateMipmap(target);
+    }
+
+    GuiTextureHandle OpenGLContext::getGuiTextureHandle(const Texture& tex) const
+    {
+        return static_cast<GuiTextureHandle>(tex.textureID);
     }
     GLenum OpenGLContext::translateDrawModeToOpenGL(DrawMode mode)
     {

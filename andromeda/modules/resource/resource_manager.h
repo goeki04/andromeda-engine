@@ -48,8 +48,8 @@ namespace Andromeda {
         /** @brief CPU-side storage of loaded mesh geometry, mapped by unique ID. */
         std::unordered_map<u32, Andromeda::Mesh> m_Meshes;
 
-        /** @brief OpenGL texture handles for UI/Editor icons, mapped by filename. */
-        std::unordered_map<std::string, GLtexture> m_EditorIcons;
+        /** @brief GPU textures of the UI/Editor icons, mapped by filename. */
+        std::unordered_map<std::string, Texture> m_EditorIcons;
 
         /** @brief Loaded cubemap environment data (LDR skies or HDR panoramas), mapped by name. */
         std::unordered_map<std::string, CubemapData> m_CubemapData;
@@ -63,8 +63,8 @@ namespace Andromeda {
          */
         std::unordered_map<std::string, MaterialDef> m_MaterialDefs;
 
-        /** @brief GPU textures loaded for model materials, keyed by absolute file path. */
-        std::unordered_map<std::string, GLtexture> m_ModelTextures;
+        /** @brief GPU textures loaded for model materials, keyed by absolute file path. A textureID of 0 records a failed load. */
+        std::unordered_map<std::string, Texture> m_ModelTextures;
 
         std::unordered_map<Guid, u32> m_MeshIDbyGuid; ///< Bridge from the registry to the loaded mesh, until the engine works with Guids itself.
 
@@ -121,11 +121,11 @@ namespace Andromeda {
         void loadEditorIcons();
 
         /**
-         * @brief Retrieves the OpenGL texture ID for a specific editor icon.
+         * @brief Retrieves the GUI handle of a specific editor icon, ready for ImGui.
          * @param name The filename of the icon (without path).
-         * @return The OpenGL texture ID. Throws an exception if the icon is not found.
+         * @return The GUI texture handle. Throws an exception if the icon is not found.
          */
-        u32 getEditorIconID(const std::string& name);
+        GuiTextureHandle getEditorIcon(const std::string& name);
 
         /**
          * @brief Retrieves the OpenGL Vertex Array Object (VAO) ID for a given mesh.
@@ -201,11 +201,14 @@ namespace Andromeda {
 
 
         /**
-         * @brief Utility to load a 2D image from disk directly into an OpenGL texture.
+         * @brief Decodes an image file and uploads it as an RGBA 2D texture through the graphics context.
          * @param path The filepath to the image.
-         * @return A GLtexture struct containing the OpenGL ID and dimensions.
+         * @param sampler Filtering/wrapping to apply; mips are generated if its min filter needs them.
+         * @param format RGBA8_UNORM for data and UI, RGBA8_SRGB for colour maps.
+         * @return The uploaded texture, or one with textureID 0 if the file could not be decoded
+         *         or no graphics context is set.
          */
-        static GLtexture CreateOpenGLTexture(const char* path);
+        Texture loadTextureFromFile(const char* path, const SamplerState& sampler, TextureFormat format);
 
         /**
          * @brief Loads a traditional 6-face LDR cubemap.
@@ -275,14 +278,15 @@ namespace Andromeda {
         std::shared_ptr<Material> getMaterial(const std::string& materialName) const;
 
         /**
-         * @brief Releases all GPU-side RHI resources (shaders, materials) owned by the manager.
+         * @brief Releases all GPU-side RHI resources (shaders, materials, textures) owned by the manager.
          * @details Must be called while the graphics context is still valid, i.e. before shutdown.
          * @param ctx The graphics context used to destroy the resources.
          */
         void destroyRHIResources(IGraphicsContext* ctx);
 
-        u32 getPreviewTextureID(const u32 meshID) const;
-        void setPreviewTextureID(const u32 meshID,const u32 textureID);
+        /** @brief GUI handle of the mesh's rendered preview, 0 if there is none yet. */
+        GuiTextureHandle getPreviewImage(const u32 meshID) const;
+        void setPreviewImage(const u32 meshID, const GuiTextureHandle image);
         AssetManagement::AssetRegistry& getAssetRegistry();
 
         /** @brief The project's settings, loaded from ProjectSettings/project.json in start(). */
@@ -363,7 +367,7 @@ namespace Andromeda {
         std::unordered_map<u32, std::string> m_MeshNames;        /**< Display name of each loaded mesh, by mesh ID. */
         std::unordered_map<i32, MeshGPUHandle> m_GPUMeshes;      /**< Stores OpenGL VAO/VBO/EBO handles for loaded meshes. */
         std::unordered_map<std::string, u32> m_MeshIDbyName;     /**< Maps string names to internal Mesh IDs to prevent duplicates. */
-        std::unordered_map<u32,u32> m_PreviewTextureIDs;
+        std::unordered_map<u32, GuiTextureHandle> m_PreviewImages; /**< GUI handles of the mesh previews, by mesh ID. */
         EventListenerID m_OnFileChangedListener; /**< Listener ID for file change events, used to reload assets on-the-fly. */
         /** @brief Cached RHI shader programs, keyed by their registration name. */
         std::unordered_map<std::string, ShaderProgramHandle> m_RhiShaders;

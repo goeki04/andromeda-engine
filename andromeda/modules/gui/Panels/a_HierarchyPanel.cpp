@@ -211,7 +211,7 @@ namespace Andromeda::Gui
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
         if (ImGui::Begin(m_Name, &m_IsOpen))
         {
-            ImTextureID texID = reinterpret_cast<ImTextureID>(m_SearchTextureHandle);
+            ImTextureID texID = static_cast<ImTextureID>(m_SearchTextureHandle);
             DrawSearchBar(texID, m_SearchQuery, IM_ARRAYSIZE(m_SearchQuery));
             const auto& entities = ctx.registry->getAllEntities();
             ImGui::SameLine();
@@ -256,7 +256,6 @@ namespace Andromeda::Gui
     }
     void HierarchyPanel::initPanel(EditorContext& ctx)
     {
-        u32 id = ctx.resourceManager->getEditorIconID("search");
-        m_SearchTextureHandle = reinterpret_cast<void*>(static_cast<intptr_t>(id));
+        m_SearchTextureHandle = ctx.resourceManager->getEditorIcon("search");
     }
 }

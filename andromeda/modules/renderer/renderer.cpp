@@ -465,6 +465,11 @@ namespace Andromeda {
             m_AssetPreviewRenderer->destroyRHIResources();
         }
         m_RenderContext->deleteVertexArrays(m_CubeVao);
+        // The ResourceManager's textures and shaders live in this context. Its destroy() runs
+        // after this one but has no context to release them through, so it happens here.
+        if (m_ResourceManager) {
+            m_ResourceManager->destroyRHIResources(m_RenderContext);
+        }
     }
 
     void Renderer::setActiveCamera(amath::CameraData* camData) {
@@ -691,6 +696,11 @@ namespace Andromeda {
     Texture Renderer::getFinalSceneViewportTexture() const
     {
         return m_PostprocessBuffer->getColorAttachmentTexture(0);
+    }
+
+    GuiTextureHandle Renderer::getFinalSceneViewportGuiHandle() const
+    {
+        return m_RenderContext->getGuiTextureHandle(getFinalSceneViewportTexture());
     }
 
     void Renderer::onViewportResize(ivec2 newSize)

@@ -80,7 +80,7 @@ namespace Andromeda::Gui {
         void initPanel(EditorContext& ctx) override;
 
     private:
-        void* m_SearchTextureHandle = nullptr;     /**< Cached OpenGL texture ID cast to void* for ImGui rendering. */
+        GuiTextureHandle m_SearchTextureHandle = 0; /**< GUI handle of the search icon. */
         char m_RenameBuffer[128] = "";             /**< C-string staging buffer tracking active keyboard input while renaming. */
         char m_SearchQuery[128] = "";              /**< C-string tracking the active character input inside the search bar. */
 
