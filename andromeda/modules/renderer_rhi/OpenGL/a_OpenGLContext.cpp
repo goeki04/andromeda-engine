@@ -1,7 +1,4 @@
 #include "a_OpenGLContext.hpp"
-#include "a_OpenGLContext.hpp"
-#include "a_OpenGLContext.hpp"
-#include "a_OpenGLContext.hpp"
 #include "a_primitives.hpp"
 #include "a_logger.hpp"
 #include <iostream>
@@ -14,6 +11,11 @@
 #include "a_opengl_texture.hpp"
 #include "a_opengl_sampler.hpp"
 namespace Andromeda {
+
+    std::unique_ptr<IGraphicsContext> createGraphicsContext()
+    {
+        return std::make_unique<OpenGLContext>();
+    }
 
     namespace {
         /**

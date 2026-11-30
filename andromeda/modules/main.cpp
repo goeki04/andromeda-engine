@@ -3,6 +3,10 @@
 #endif
 #include "a_andromeda_subsystems_include.hpp"
 #include "a_environment.hpp"
+#include "a_IGraphicsContext.hpp"
+#include <memory>
+// Declared first so it is destroyed last - every subsystem below may still hold a pointer to it.
+std::unique_ptr<Andromeda::IGraphicsContext> graphicsContext;
 Andromeda::Window::WindowManager windowManager;
 Andromeda::InputSystem inputManager;
 Andromeda::Renderer renderer;
@@ -55,6 +59,11 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 	std::filesystem::create_directories(g_ProjectPath);
     SDL_Init();
+    // Only the object is created here; its GPU state is set up in Renderer::start(), after the
+    // window manager has created the native context.
+    graphicsContext = Andromeda::createGraphicsContext();
+    resourceManager.setGraphicsContext(graphicsContext.get());
+    renderer.setGraphicsContext(graphicsContext.get());
     Andromeda::SystemManager::getInstance().addSubsystem(&os_Manager);
     Andromeda::SystemManager::getInstance().addSubsystem(&windowManager);
     Andromeda::SystemManager::getInstance().addSubsystem(&inputManager);

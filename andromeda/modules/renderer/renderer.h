@@ -12,7 +12,6 @@
 #include "a_primitives.hpp"
 #include "OpenGL/a_opengl_handles.hpp"
 #include "a_IGraphicsContext.hpp"
-#include "OpenGL/a_OpenGLContext.hpp"
 #include <a_CubemapData.hpp>
 #include "a_rhi_constant_buffer.hpp"
 #include "a_texture.hpp"
@@ -84,6 +83,13 @@ namespace Andromeda {
 
 		/** @brief Initializes the graphics context, framebuffers, materials and bakes IBL resources. */
 		void start() override;
+
+		/**
+		 * @brief Hands the renderer the graphics context to render through. Call before start().
+		 * @param context Non-owning; must outlive the renderer's destroy(). If none is set, start()
+		 *                creates and owns one via createGraphicsContext() (used by the GL tests).
+		 */
+		void setGraphicsContext(IGraphicsContext* context);
 
 		/** @brief Renders one complete frame (all passes) and handles any pending viewport resize. */
 		void update() override;
@@ -163,8 +169,8 @@ namespace Andromeda {
 		AndromedaGXAPI m_Api = AndromedaGXAPI::OpenGL;            ///< Active graphics backend.
 		ResourceManager* m_ResourceManager = nullptr;              ///< Cached resource manager (meshes, textures, shaders).
 		SceneManager* m_SceneManager = nullptr;                    ///< Cached scene manager (entities to render).
-		std::unique_ptr<OpenGLContext> m_GLContext = nullptr;      ///< Owned concrete OpenGL graphics context.
-		IGraphicsContext* m_RenderContext = nullptr;              ///< Backend-agnostic view of @c m_GLContext used by the passes.
+		std::unique_ptr<IGraphicsContext> m_OwnedContext = nullptr; ///< Only set when nobody injected a context (see setGraphicsContext()).
+		IGraphicsContext* m_RenderContext = nullptr;              ///< The context all passes render through.
 		amath::CameraData* m_Cam = nullptr;                        ///< Active camera used for view/projection.
 
 		ECS::Entity m_SelectedForHighlighting = ECS::INVALID_ENTITY_ID; ///< Entity currently drawn with a selection outline.

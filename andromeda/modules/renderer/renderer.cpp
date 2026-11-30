@@ -17,10 +17,17 @@
 using namespace Andromeda::ECS;
 namespace Andromeda {
 
+    void Renderer::setGraphicsContext(IGraphicsContext* context)
+    {
+        m_RenderContext = context;
+    }
+
     auto Renderer::initRenderer() -> void
     {
-        m_GLContext = std::make_unique<OpenGLContext>();
-        m_RenderContext = m_GLContext.get();
+        if (!m_RenderContext) {
+            m_OwnedContext = createGraphicsContext();
+            m_RenderContext = m_OwnedContext.get();
+        }
         m_RenderContext->initRenderContext();
         m_ResourceManager = SystemManager::getInstance().getSubsystem<ResourceManager>();
         m_SceneManager = SystemManager::getInstance().getSubsystem<SceneManager>();

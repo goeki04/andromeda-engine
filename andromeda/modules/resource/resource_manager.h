@@ -97,6 +97,13 @@ namespace Andromeda {
         void start() override;
 
         /**
+         * @brief Hands the manager the graphics context for GPU uploads. Call before start().
+         * @param context Non-owning; may be nullptr (e.g. in tests), in which case GPU uploads
+         *                keep their current fallback.
+         */
+        void setGraphicsContext(IGraphicsContext* context) { m_GraphicsContext = context; }
+
+        /**
          * @brief Recursively scans the "models" directory and loads all .fbx and .obj files via Assimp.
          */
         void loadModels();
@@ -324,6 +331,8 @@ namespace Andromeda {
          */
         bool deleteAsset(const Guid& guid);
     private:
+        IGraphicsContext* m_GraphicsContext = nullptr; ///< Injected from main.cpp, not owned.
+
         /** @brief Reads project.json; a missing file keeps the defaults and is written once. */
         void loadProjectSettings();
 

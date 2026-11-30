@@ -224,4 +224,14 @@ namespace Andromeda {
 		/** @brief Draws multiple instances of a mesh using instancing. */
 		virtual void drawInstanced(DrawMode mode, u32 vertexCount, u32 instanceCount, u32 firstVertex) = 0;
 	};
+
+	/**
+	 * @brief Creates the graphics context of the backend compiled into this build.
+	 * @details Defined once per backend (currently OpenGL/a_OpenGLContext.cpp); CMake picks the
+	 *          backend via ANDROMEDA_GRAPHICS_API, so exactly one definition is ever linked. This is
+	 *          the only place that names the concrete context type - callers see IGraphicsContext.
+	 * @note Only creates the object. initRenderContext() still has to run once the window's native
+	 *       context exists.
+	 */
+	[[nodiscard]] std::unique_ptr<IGraphicsContext> createGraphicsContext();
 }
