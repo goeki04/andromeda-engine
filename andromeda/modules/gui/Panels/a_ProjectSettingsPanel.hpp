@@ -11,7 +11,7 @@ namespace Andromeda::Gui {
      * @note When adding a value, also add its case to tabName(), tabIcon() and the switch in drawCall(),
      *       otherwise it shows up as "Unknown". Keep Count last - it is the number of categories, not a category.
      */
-    enum class ProjectSettingsTab { General, Rendering, Assets, Plugins, Input, Scripting, Count };
+    enum class ProjectSettingsTab { General, Rendering, Assets, Input, Scripting, Count };
 
     class ProjectSettingsPanel : public EditorPanel {
     public:
@@ -21,7 +21,6 @@ namespace Andromeda::Gui {
         void drawGeneral(EditorContext& ctx);
         void drawRendering(EditorContext& ctx);
         void drawAssets(EditorContext& ctx);
-        void drawPlugins(EditorContext& ctx);
         void drawInput(EditorContext& ctx);
         void drawScripting(EditorContext& ctx);
 
@@ -41,7 +40,6 @@ namespace Andromeda::Gui {
         i32 m_SelectedDirectory = -1;   ///< Row selected in the asset directory list, -1 for none.
         std::string m_NewDirectory;     ///< Path typed next to the + button.
         std::string m_DatabaseInput;    ///< Full path shown in the database folder field, refreshed while not edited.
-        std::string m_SearchBuffer;
         ProjectSettingsTab m_SelectedTab = ProjectSettingsTab::General;
     };
 }

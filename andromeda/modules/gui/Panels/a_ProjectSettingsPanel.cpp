@@ -20,8 +20,6 @@ namespace Andromeda::Gui {
             return "Rendering";
         case ProjectSettingsTab::Assets:
             return "Assets";
-        case ProjectSettingsTab::Plugins:
-            return "Plugins";
         case ProjectSettingsTab::Input:
             return "Input";
         case ProjectSettingsTab::Scripting:
@@ -39,8 +37,6 @@ namespace Andromeda::Gui {
             return ICON_LC_MONITOR;
         case ProjectSettingsTab::Assets:
             return ICON_LC_FOLDER;
-        case ProjectSettingsTab::Plugins:
-            return ICON_LC_PLUG;
         case ProjectSettingsTab::Input:
             return ICON_LC_KEYBOARD;
         case ProjectSettingsTab::Scripting:
@@ -266,12 +262,6 @@ namespace Andromeda::Gui {
         ImGui::TextDisabled("asset_db.json is stored in this folder.");
     }
 
-    void ProjectSettingsPanel::drawPlugins(EditorContext& ctx) {
-
-        ImGui::InputTextWithHint(ICON_LC_SEARCH, "Search plugins...", &m_SearchBuffer);
-        ImGui::Separator();
-    }
-
     void ProjectSettingsPanel::drawInput(EditorContext& ctx) {
 
     }
@@ -291,9 +281,6 @@ namespace Andromeda::Gui {
                 break;
             case ProjectSettingsTab::Assets:
                 drawAssets(ctx);
-                break;
-            case ProjectSettingsTab::Plugins:
-                drawPlugins(ctx);
                 break;
             case ProjectSettingsTab::Input:
                 drawInput(ctx);
