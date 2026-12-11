@@ -3444,7 +3444,7 @@ bool ed::NavigateAction::Process(const Control& control)
         m_IsActive = false;
     }
 
-    // #TODO: Handle zoom while scrolling
+    // Handle zoom while scrolling
     // HandleZoom(control);
 
     return m_IsActive;
@@ -3993,7 +3993,7 @@ bool ed::DragAction::Process(const Control& control)
         auto draggedOrigin  = m_DraggedObject->DragStartLocation();
         auto alignPivot     = ImVec2(0, 0);
 
-        // TODO: Move this experimental alignment to closes pivot out of internals to node API
+        // Move this experimental alignment to closes pivot out of internals to node API
         if (auto draggedNode = m_DraggedObject->AsNode())
         {
             float x = FLT_MAX;
@@ -4428,7 +4428,7 @@ ed::EditorAction::AcceptResult ed::ShortcutAction::Accept(const Control& control
             auto& selection = Editor->GetSelectedObjects();
             if (!selection.empty())
             {
-                // #TODO: Find a way to simplify logic.
+                // Find a way to simplify logic.
 
                 m_Context.assign(selection.begin(), selection.end());
 
