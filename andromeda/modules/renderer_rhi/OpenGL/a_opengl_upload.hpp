@@ -10,7 +10,7 @@ namespace Andromeda {
 	struct Mesh;
 
 	/**
-	 * @brief Uploads a CPU-side @c Mesh into OpenGL buffers (VAO/VBO/EBO) and configures vertex attributes.
+	 * @brief Uploads a CPU-side @c Mesh into OpenGL buffers (VAO/VBO/EBO) and configures vertex attributes. Backend-internal: callers go through IGraphicsContext::createMesh().
 	 * @param glMesh Output handle that receives the created OpenGL object IDs and index count.
 	 * @param mesh The source mesh (vertex and index data) to upload.
 	 */

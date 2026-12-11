@@ -2,32 +2,47 @@
 
 /**
  * @file window_manager.hpp
- * @brief Subsystem that owns the application's SDL window and OpenGL context.
+ * @brief Subsystem that owns the application's SDL window.
  */
 
 #include "a_ISubsystem.hpp"
 #include <SDL3/SDL.h>
+#include <memory>
 #include <string_view>
+
+namespace Andromeda { class IGraphicsContext; }
 
 /**
  * @namespace Andromeda::Window
- * @brief Global window/GL-context state and the subsystem that manages its lifetime.
+ * @brief Global window state and the subsystem that manages its lifetime.
  */
 namespace Andromeda::Window {
 	inline SDL_Window* g_Window = nullptr;        ///< The application's main SDL window (global handle).
 	inline int g_WindowWidth = 0, g_WindowHeight = 0; ///< Current window dimensions in pixels.
-	inline SDL_GLContext m_GlContext = nullptr;   ///< The OpenGL rendering context bound to @c g_Window.
 
 	/**
 	 * @class WindowManager
-	 * @brief Creates and tears down the SDL window and OpenGL context as an engine subsystem.
+	 * @brief Creates and tears down the SDL window as an engine subsystem.
+	 * @details Which window flags and API context the window needs is decided by the graphics
+	 *          backend (IGraphicsContext::prepareWindowCreation() / attachWindow()), so this class
+	 *          stays the same for OpenGL, Vulkan and Metal.
 	 */
 	class WindowManager : public ISubsystem {
 	public:
-		/** @brief Creates the SDL window, OpenGL context and sets the window icon. */
+		WindowManager();
+		~WindowManager() override;
+
+		/**
+		 * @brief Hands the window manager the graphics context to create the window for. Call before start().
+		 * @param context Non-owning. If none is set, start() creates and owns one via
+		 *                createGraphicsContext() (used by the GL tests).
+		 */
+		void setGraphicsContext(IGraphicsContext* context) { m_GraphicsContext = context; }
+
+		/** @brief Creates the SDL window and the backend's device/context for it, and sets the window icon. */
 		void start() override;
 
-		/** @brief Destroys the OpenGL context and SDL window. */
+		/** @brief Destroys the SDL window and shuts SDL down. */
 		void destroy() override;
 
 		/**
@@ -50,5 +65,8 @@ namespace Andromeda::Window {
 		 * @return A newly created SDL_Surface, or nullptr on failure.
 		 */
 		static SDL_Surface* CreateSDLSurface(const char* path);
+
+		std::unique_ptr<IGraphicsContext> m_OwnedContext;  ///< Only set when nobody injected a context.
+		IGraphicsContext* m_GraphicsContext = nullptr;     ///< The backend the window is created for.
 	};
 }

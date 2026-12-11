@@ -10,6 +10,7 @@ namespace Andromeda {
     namespace amath { struct CameraData; }
     class ResourceManager;
     class SceneManager;
+    class IGraphicsContext;
     struct ProjectSettings;
 }
 
@@ -43,7 +44,10 @@ namespace Andromeda::Gui
         /** @} */
         IPanelController* panelController = nullptr;
 
-        /** @brief Graphics API and OS window handles. */
+        /** @brief The graphics backend, e.g. for GUI rendering and device information. */
+        IGraphicsContext* graphicsContext = nullptr;
+
+        /** @brief The OS window the editor draws into. */
         WindowContext windowContext;
 
         /**

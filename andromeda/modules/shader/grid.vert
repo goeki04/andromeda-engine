@@ -1,5 +1,12 @@
 #version 460 core
 
+// Vulkan renames the built-in (and counts from the draw's first vertex).
+#ifdef VULKAN
+#define VERTEX_ID gl_VertexIndex
+#else
+#define VERTEX_ID gl_VertexID
+#endif
+
 layout (location = 0) out vec3 worldPos;
 
 layout (binding = 0) uniform GridBuffer {
@@ -19,7 +26,7 @@ const vec3 pos[4] = vec3[4](
 const int indices[6] = int[6](0, 2, 1, 2, 0, 3);
 
 void main(){
-    int index = indices[gl_VertexID];
+    int index = indices[VERTEX_ID];
     vec3 vPos3 = pos[index] * gGridSize;
     vPos3.x += camPos.x;
     vPos3.z += camPos.z;

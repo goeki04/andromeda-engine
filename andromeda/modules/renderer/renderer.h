@@ -10,7 +10,6 @@
 #include "a_components.hpp"
 #include "a_rhi_framebuffer.hpp"
 #include "a_primitives.hpp"
-#include "OpenGL/a_opengl_handles.hpp"
 #include "a_IGraphicsContext.hpp"
 #include <a_CubemapData.hpp>
 #include "a_rhi_constant_buffer.hpp"
@@ -48,8 +47,6 @@ namespace Andromeda {
 		Metal      ///< Planned Metal backend (e.g., via MoltenVK on macOS).
 	};
 
-
-
 	/**
 	 * @class Renderer
 	 * @brief Drives all frame rendering: PBR scene pass, selection/outline, post-processing, and IBL baking.
@@ -65,7 +62,6 @@ namespace Andromeda {
 	class Renderer : public ISubsystem {
 	public:
 		ivec2 m_FramebufferSize = glm::ivec2(0, 0); ///< Current size of the main render target, in pixels.
-		static constexpr auto glsl_version = "#version 460"; ///< GLSL version string used when initializing ImGui's GL backend.
 		static constexpr auto kMaxParticlesPerGroup = 100000; // 100k * 48 byte = ~4.8 MB per group
 		/**
 		 * @brief Gets the static compile-time string identifier of the subsystem.
@@ -90,6 +86,9 @@ namespace Andromeda {
 		 *                creates and owns one via createGraphicsContext() (used by the GL tests).
 		 */
 		void setGraphicsContext(IGraphicsContext* context);
+
+		/** @brief The context the renderer renders through (injected or owned); valid after start(). */
+		[[nodiscard]] IGraphicsContext* getGraphicsContext() const { return m_RenderContext; }
 
 		/** @brief Renders one complete frame (all passes) and handles any pending viewport resize. */
 		void update() override;
@@ -202,6 +201,8 @@ namespace Andromeda {
 		RHIConstantBuffer m_GridParamsUBO;  ///< UBO holding ground-grid appearance parameters.
 		RHIConstantBuffer m_OutlineUBO;     ///< UBO holding selection-outline parameters.
 		RHIConstantBuffer m_pbrMaterialUBO; ///< UBO holding PBR material parameters.
+		RHIConstantBuffer m_CubeFaceUBO;    ///< UBO holding projection + view of the cube face being baked (equirect.vert).
+		RHIConstantBuffer m_RoughnessUBO;   ///< UBO holding the roughness of the prefilter mip being baked (prefilter.frag).
 		std::vector<GroupRange> m_GroupRanges;
 		std::unordered_set<u64> m_UsedKeys;
         std::unordered_map<u64, ParticleEmitter> m_Emitters; ///< Map of particle emitters keyed by their unique IDs. key = entity << 32 | groupId
@@ -210,6 +211,16 @@ namespace Andromeda {
 		void particleUpdatePass();
 		/** @brief Bakes the prefiltered specular environment map (IBL precomputation). */
         void prefilterCubemapBaking();
+		/**
+		 * @brief Renders the equirectangular HDR panorama into the six faces of the environment cubemap.
+		 * @param hdrTextureID The panorama, as uploaded by IGraphicsContext::uploadCubemap().
+		 */
+		void equirectangularToCubemapBaking(u32 hdrTextureID);
+		/**
+		 * @brief Uploads the projection and view of one cube face for equirect.vert.
+		 * @param faceIndex Cube face 0-5 (+X, -X, +Y, -Y, +Z, -Z).
+		 */
+		void setCubeFace(u32 faceIndex);
         /** @brief Subscribes the renderer to relevant engine events (e.g. wireframe toggle, viewport resize). */
         void registerEvents();
         /** @brief Creates all framebuffers used by the rendering pipeline. */

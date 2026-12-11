@@ -16,6 +16,23 @@ namespace Andromeda {
         Mat4, Mat3, Vec4, Vec3, Vec2, Float, Int, Texture2D, TextureCube
     };
 
+    enum class GraphicsDeviceType {
+        Integrated, Discrete, Virtual, Unknown
+    };
+
+    struct DeviceInfo {
+        std::string api;
+        std::string apiVersion;      
+        std::string shadingLanguage;
+        std::string deviceName;      
+        std::string vendor;          
+        u32 vendorId = 0;            
+        GraphicsDeviceType type = GraphicsDeviceType::Unknown;
+        std::string driverVersion;  
+        u64 videoMemoryBytes = 0;   
+        bool unifiedMemory = false;
+    };
+
     /**
      * @enum CullMode
      * @brief Defines the polygon culling behavior for the rasterizer.
@@ -95,6 +112,19 @@ namespace Andromeda {
         u32 apiID = 0; ///< Backend-specific vertex input id; 0 = not created.
 
         [[nodiscard]] bool isValid() const { return apiID != 0; }
+    };
+
+    /**
+     * @struct MeshGPUHandle
+     * @brief The GPU-side objects of an uploaded mesh, created by IGraphicsContext::createMesh().
+     * @details The buffer ids are backend-specific (OpenGL: buffer object names); only the
+     *          backend that created them interprets them.
+     */
+    struct MeshGPUHandle {
+        VertexInputHandle vao{};  ///< Vertex input state the mesh is drawn with.
+        u32 vertexBuffer = 0;     ///< Backend id of the vertex data buffer.
+        u32 indexBuffer = 0;      ///< Backend id of the index data buffer.
+        u32 indexCount = 0;       ///< Number of indices, for the draw call.
     };
 
     /**

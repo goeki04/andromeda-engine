@@ -11,9 +11,7 @@
 #include <memory>
 #include <assimp/scene.h>
 #include "a_components.hpp"
-#include "OpenGL/a_opengl_texture.hpp"
 #include "a_geometry.hpp"
-#include "OpenGL/a_opengl_handles.hpp"
 #include "a_primitives.hpp"
 #include "a_ISubsystem.hpp"
 #include "a_CubemapData.hpp"
@@ -337,6 +335,15 @@ namespace Andromeda {
     private:
         IGraphicsContext* m_GraphicsContext = nullptr; ///< Injected from main.cpp, not owned.
 
+        /** @brief Uploads a loaded cubemap source through the graphics context (no-op without one). */
+        void uploadCubemap(CubemapData& data) const;
+
+        /**
+         * @brief (Re)creates the GPU buffers of a loaded mesh through the graphics context.
+         * @param meshID A mesh already stored in m_Meshes; its previous GPU buffers are released.
+         */
+        void uploadMesh(u32 meshID);
+
         /** @brief Reads project.json; a missing file keeps the defaults and is written once. */
         void loadProjectSettings();
 
@@ -365,7 +372,7 @@ namespace Andromeda {
         bool m_ProjectSettingsReadable = true;          /**< False if project.json existed but could not be read. */
         bool m_AssetDatabaseReadable = false;           /**< False if asset_db.json existed but could not be read. */
         std::unordered_map<u32, std::string> m_MeshNames;        /**< Display name of each loaded mesh, by mesh ID. */
-        std::unordered_map<i32, MeshGPUHandle> m_GPUMeshes;      /**< Stores OpenGL VAO/VBO/EBO handles for loaded meshes. */
+        std::unordered_map<i32, MeshGPUHandle> m_GPUMeshes;      /**< GPU handles (vertex input + buffers) of the loaded meshes. */
         std::unordered_map<std::string, u32> m_MeshIDbyName;     /**< Maps string names to internal Mesh IDs to prevent duplicates. */
         std::unordered_map<u32, GuiTextureHandle> m_PreviewImages; /**< GUI handles of the mesh previews, by mesh ID. */
         EventListenerID m_OnFileChangedListener; /**< Listener ID for file change events, used to reload assets on-the-fly. */

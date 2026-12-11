@@ -16,8 +16,13 @@
 #include "a_rhi_constant_buffer.hpp"
 #include "a_samplerState.hpp"
 #include "a_texture.hpp"
+
+struct SDL_Window;
+struct ImDrawData;
+
 namespace Andromeda {
 	struct CubemapData;
+	struct Mesh;
 
 	/**
 	 * @class IGraphicsContext
@@ -25,18 +30,72 @@ namespace Andromeda {
 	 *
 	 * @details All renderer code issues GPU commands through this interface rather than calling a
 	 *          specific API directly, so that backends (currently @c OpenGLContext) can be swapped
-	 *          without touching the renderer. Methods come in groups: shader/compute program
-	 *          management, drawing and pipeline state, framebuffers, textures/samplers and
-	 *          uniform/parameter upload.
+	 *          without touching the renderer. Methods come in groups: window/device setup, GUI,
+	 *          shader/compute program management, drawing and pipeline state, framebuffers,
+	 *          meshes, textures/samplers and uniform/parameter upload.
 	 */
 	class IGraphicsContext {
+    protected:
+        DeviceInfo m_DeviceInfo; ///< Filled once by the backend in attachWindow(); empty before that.
 	public:
 		virtual ~IGraphicsContext() = default;
         u32 m_FrameCount = 0;
+
+        /**
+         * @brief Name, vendor, versions and memory of the active device.
+         * @details Queried once in attachWindow(), so calling this every frame costs nothing.
+         *          Before attachWindow() (or without it, e.g. a shared GL test context) all fields
+         *          are empty.
+         */
+        [[nodiscard]] const DeviceInfo& getDeviceInfo() const { return m_DeviceInfo; }
 		/**
-		 * @brief Compiles and links a shader program from vertex and fragment sources.
-		 * @param vertSrc Path to (or source of) the vertex shader.
-		 * @param fragSrc Path to (or source of) the fragment shader.
+		 * @brief Prepares SDL for a window this backend can render into.
+		 * @details Runs before SDL_CreateWindow(); sets whatever SDL needs to know up front
+		 *          (e.g. OpenGL context attributes).
+		 * @return SDL_WindowFlags the window must be created with (e.g. SDL_WINDOW_OPENGL).
+		 */
+		virtual u64 prepareWindowCreation() = 0;
+
+		/**
+		 * @brief Creates the API device/context for a freshly created window.
+		 * @param window The window to render into.
+		 * @throws std::runtime_error If the device cannot be created or lacks required features.
+		 */
+		virtual void attachWindow(SDL_Window* window) = 0;
+
+		virtual void detachWindow(SDL_Window* window) = 0;
+
+		/** @brief Shows the finished frame in the window (swap/present). */
+		virtual void present(SDL_Window* window) = 0;
+		/** @} */
+
+		/** @name GUI (Dear ImGui renderer backend)
+		 *  The ImGui context itself is created by the GuiRenderer; these calls connect it to the API.
+		 *  @{ */
+
+		/** @brief Initializes the ImGui platform and renderer backends for @p window. */
+		virtual void initGui(SDL_Window* window) = 0;
+
+		/** @brief Shuts down what initGui() set up. */
+		virtual void shutdownGui() = 0;
+
+		/** @brief Starts a GUI frame on the renderer side; call before ImGui::NewFrame(). */
+		virtual void beginGuiFrame() = 0;
+
+		/** @brief Records the GUI draw data of the main viewport. */
+		virtual void renderGui(ImDrawData* drawData) = 0;
+
+		/** @brief Updates and renders ImGui's extra platform windows (multi-viewport). */
+		virtual void renderGuiPlatformWindows() = 0;
+		/** @} */
+
+		/**
+		 * @brief Creates a shader program from a vertex and a fragment shader.
+		 * @details The paths name the GLSL sources. How a backend turns them into a program is
+		 *          its own business: OpenGL compiles the text at runtime, a Vulkan backend would
+		 *          load the SPIR-V the build compiles from them (glslangValidator -V).
+		 * @param vertSrc Path of the vertex shader source.
+		 * @param fragSrc Path of the fragment shader source.
 		 * @return A handle to the created program.
 		 */
 		virtual ShaderProgramHandle createShaderProgram(const std::string& vertSrc, const std::string& fragSrc) = 0;
@@ -156,6 +215,16 @@ namespace Andromeda {
 		/** @brief Deletes a vertex array object. */
 		virtual void deleteVertexArrays(VertexInputHandle vao) = 0;
 
+		/**
+		 * @brief Uploads a mesh's vertex and index data and sets up its vertex input state.
+		 * @param mesh The CPU-side mesh (layout: position, normal, uv, color).
+		 * @return The GPU handles; draw with drawIndexed(handle.vao, ...).
+		 */
+		virtual MeshGPUHandle createMesh(const Mesh& mesh) = 0;
+
+		/** @brief Releases what createMesh() created and resets @p mesh. */
+		virtual void destroyMesh(MeshGPUHandle& mesh) = 0;
+
 		/** @brief Looks up the location of a named uniform within a shader program. */
 		virtual i32 getUniformLocation(ShaderProgramHandle shader, const std::string& name) = 0;
 
@@ -180,6 +249,22 @@ namespace Andromeda {
 
 		/** @brief Binds a cubemap texture to a shader sampler slot. */
 		virtual void bindTextureCube(u32 slot,const CubemapData& tex) = 0;
+
+		/**
+		 * @brief Uploads a loaded cubemap source and frees its CPU pixel buffers afterwards.
+		 * @details HDR sources (@c isHDR) are an equirectangular panorama and become a float 2D
+		 *          texture - the input of the cubemap bake. LDR sources become a six-face cubemap.
+		 * @param data The loaded source; receives the texture id in @c textureID.
+		 */
+		virtual void uploadCubemap(CubemapData& data) = 0;
+
+		/**
+		 * @brief Creates an empty float (RGB16F) cubemap to render into, e.g. during IBL baking.
+		 * @param data Provides the face size (@c width x @c height); receives the texture id.
+		 * @param state Sampler to apply; must have @c TextureType::Cubemap or nothing is created.
+		 * @param withMipmaps Whether to allocate the full mip chain (needed when rendering into mips).
+		 */
+		virtual void allocateCubemap(CubemapData& data, const SamplerState& state, bool withMipmaps) = 0;
 
 		/** @brief Attaches a specific cubemap face + mip level to the bound framebuffer. */
 		virtual void framebufferTexture2D(u32 faceIndex,const CubemapData& tex, u32 mip) = 0;

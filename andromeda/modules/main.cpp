@@ -5,7 +5,8 @@
 #include "a_environment.hpp"
 #include "a_IGraphicsContext.hpp"
 #include <memory>
-// Declared first so it is destroyed last - every subsystem below may still hold a pointer to it.
+// Declared first so it outlives every subsystem below (they hold raw pointers to it). It is
+// released explicitly in SDL_AppQuit(), not by static destruction - see there.
 std::unique_ptr<Andromeda::IGraphicsContext> graphicsContext;
 Andromeda::Window::WindowManager windowManager;
 Andromeda::InputSystem inputManager;
@@ -59,9 +60,10 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 	std::filesystem::create_directories(g_ProjectPath);
     SDL_Init();
-    // Only the object is created here; its GPU state is set up in Renderer::start(), after the
-    // window manager has created the native context.
+    // Only the object is created here. WindowManager::start() creates the API context for the
+    // window through it; Renderer::start() sets up its GPU state afterwards.
     graphicsContext = Andromeda::createGraphicsContext();
+    windowManager.setGraphicsContext(graphicsContext.get());
     resourceManager.setGraphicsContext(graphicsContext.get());
     renderer.setGraphicsContext(graphicsContext.get());
     Andromeda::SystemManager::getInstance().addSubsystem(&os_Manager);
@@ -105,4 +107,8 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
     Andromeda::SystemManager::getInstance().destroy();
+    // After the subsystems, but before the program exits: static destruction tears spdlog down
+    // before this global, so anything the backend reports while shutting down - Vulkan validation
+    // lists leaked objects in vkDestroyInstance - would never reach the log.
+    graphicsContext.reset();
 }

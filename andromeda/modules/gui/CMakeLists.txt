@@ -1,4 +1,3 @@
-find_package(glew REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(imgui REQUIRED)
 find_package(imguizmo REQUIRED)
@@ -21,8 +20,7 @@ add_library(gui STATIC
     ParticleGraph/Overlays/a_GroupsOverlay.cpp
     Widgets/a_MainMenuBar.cpp
     Widgets/Console.cpp
-    ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_sdl3.cpp
-    ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_opengl3.cpp
+    # imgui_impl_sdl3/opengl3 are compiled into renderer_rhi: the graphics backend initializes them.
     # InputText for std::string - ships with Dear ImGui under misc/cpp, but is not part of the library.
     ${CMAKE_SOURCE_DIR}/bindings/imgui_stdlib.cpp
     # Vendored ImPlot (master)
@@ -51,9 +49,7 @@ target_include_directories(gui PUBLIC
     ${CMAKE_SOURCE_DIR}/bindings/imgui-node-editor/
     ${CMAKE_BINARY_DIR}/generated/
 )
-target_compile_definitions(gui PRIVATE IMGUI_IMPL_OPENGL_LOADER_CUSTOM)
 target_link_libraries(gui PUBLIC
-    GLEW::GLEW
     imgui::imgui
     imguizmo::imguizmo
     sdl::sdl

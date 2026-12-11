@@ -10,11 +10,178 @@
 #include "a_samplerState.hpp"
 #include "a_opengl_texture.hpp"
 #include "a_opengl_sampler.hpp"
+#include "a_opengl_upload.hpp"
+#include <SDL3/SDL.h>
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "imgui_impl_opengl3.h"
 namespace Andromeda {
 
     std::unique_ptr<IGraphicsContext> createGraphicsContext()
     {
         return std::make_unique<OpenGLContext>();
+    }
+
+    u64 OpenGLContext::prepareWindowCreation()
+    {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        return SDL_WINDOW_OPENGL;
+    }
+
+    void OpenGLContext::attachWindow(SDL_Window* window)
+    {
+        m_GLContext = SDL_GL_CreateContext(window);
+        if (!m_GLContext) {
+            throw std::runtime_error("Failed to create SDL_GL context!");
+        }
+        glewExperimental = true;
+        const GLenum err = glewInit();
+        if (err != GLEW_OK) {
+            throw std::runtime_error("Failed to call glewInit!");
+        }
+
+        if (!GLEW_ARB_gl_spirv) {
+            throw std::runtime_error("OpenGL driver does not support SPIR-V shaders. Please update your graphics drivers.");
+        }
+
+        m_DeviceInfo = queryDeviceInfo();
+    }
+
+    void OpenGLContext::present(SDL_Window* window)
+    {
+        SDL_GL_SwapWindow(window);
+    }
+
+    DeviceInfo OpenGLContext::queryDeviceInfo()
+    {
+        // glGetString returns nullptr without a current context; std::string must not see that.
+        auto glString = [](const GLenum name) -> std::string {
+            const auto* str = reinterpret_cast<const char*>(glGetString(name));
+            return str ? str : "";
+        };
+        return DeviceInfo{
+            // Designated initializers must follow the declaration order of DeviceInfo.
+            .api = "OpenGL",
+            .apiVersion = glString(GL_VERSION),
+            .shadingLanguage = glString(GL_SHADING_LANGUAGE_VERSION),
+            .deviceName = glString(GL_RENDERER),
+            .vendor = glString(GL_VENDOR),
+        };
+    }
+
+    void OpenGLContext::initGui(SDL_Window* window)
+    {
+        // A context that was not attached to the window itself (e.g. the renderer's fallback
+        // context in the GL tests) shares the one that is current.
+        SDL_GLContext glContext = m_GLContext ? m_GLContext : SDL_GL_GetCurrentContext();
+        ImGui_ImplSDL3_InitForOpenGL(window, glContext);
+        ImGui_ImplOpenGL3_Init("#version 460");
+    }
+
+    void OpenGLContext::shutdownGui()
+    {
+        ImGui_ImplOpenGL3_Shutdown();
+        ImGui_ImplSDL3_Shutdown();
+    }
+
+    void OpenGLContext::beginGuiFrame()
+    {
+        ImGui_ImplOpenGL3_NewFrame();
+    }
+
+    void OpenGLContext::renderGui(ImDrawData* drawData)
+    {
+        ImGui_ImplOpenGL3_RenderDrawData(drawData);
+    }
+
+    void OpenGLContext::renderGuiPlatformWindows()
+    {
+        SDL_Window* backupCurrentWindow = SDL_GL_GetCurrentWindow();
+        const SDL_GLContext backupCurrentContext = SDL_GL_GetCurrentContext();
+
+        ImGui::UpdatePlatformWindows();
+        ImGui::RenderPlatformWindowsDefault();
+
+        SDL_GL_MakeCurrent(backupCurrentWindow, backupCurrentContext);
+    }
+
+    MeshGPUHandle OpenGLContext::createMesh(const Mesh& mesh)
+    {
+        MeshGPUHandle handle;
+        Andromeda::createMesh(handle, mesh);
+        return handle;
+    }
+
+    void OpenGLContext::destroyMesh(MeshGPUHandle& mesh)
+    {
+        Andromeda::destroyMesh(mesh);
+    }
+
+    void OpenGLContext::uploadCubemap(CubemapData& data)
+    {
+        GLuint textureID = 0;
+        glGenTextures(1, &textureID);
+        data.textureID = textureID;
+
+        if (data.isHDR) {
+            // An HDR source is one equirectangular panorama, not six faces: it is kept as a 2D
+            // float texture and turned into a cubemap by the renderer's bake.
+            glBindTexture(GL_TEXTURE_2D, data.textureID);
+            if (data.pixelData[0]) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F,
+                             data.width, data.height, 0, GL_RGB, GL_FLOAT,
+                             data.pixelData[0]);
+
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            }
+        }
+        else {
+            glBindTexture(GL_TEXTURE_CUBE_MAP, data.textureID);
+            for (u32 i = 0; i < 6; ++i) {
+                if (data.pixelData[i]) {
+                    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB,
+                                 data.width, data.height, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                                 data.pixelData[i]);
+                }
+            }
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+        }
+
+        data.freePixelData();
+        data.pixelData.fill(nullptr);
+    }
+
+    void OpenGLContext::allocateCubemap(CubemapData& data, const SamplerState& state, const bool withMipmaps)
+    {
+        if (state.type != TextureType::Cubemap) {
+            A_ERROR("Allocating cubemap texture failed: Invalid sampler state type");
+            return;
+        }
+
+        u32 textureID = 0;
+        glGenTextures(1, &textureID);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);
+        for (u32 i = 0; i < 6; ++i) {
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGB16F,
+                data.width, data.height, 0, GL_RGB, GL_FLOAT, nullptr);
+        }
+        if (withMipmaps) {
+            glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+        }
+        data.textureID = textureID;
+        bindSamplerState(data.textureID, state);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
     }
 
     namespace {
@@ -210,6 +377,13 @@ namespace Andromeda {
 
     u32 OpenGLContext::compileOpenGLShader(const std::string& vertSrc, const std::string& fragSrc)
     {
+        // GLSL text on purpose, not the SPIR-V the build compiles (shaders/spirv/*.spv, -G).
+        // Tested on Intel Arc (driver 32.0.101.8508), ARB_gl_spirv render shaders break there:
+        //  - samplerCube is reported as GL_SAMPLER_2D_RECT and samples black, so the skybox,
+        //    the irradiance/prefilter bakes and the PBR IBL all go dark;
+        //  - programs with more than one sampler fail to link (empty log) unless every sampler
+        //    has an explicit location (glslangValidator --aml).
+        // A Vulkan backend loads SPIR-V built with -V from the same sources instead.
         std::string vertexSource = readShaderSource(vertSrc.c_str());
         std::string fragmentSource = readShaderSource(fragSrc.c_str());
 

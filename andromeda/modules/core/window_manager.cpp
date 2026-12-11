@@ -2,10 +2,14 @@
 #include "stb_image.h"
 #include <cstring>
 #include <stdexcept>
-#include <GL/glew.h>
 #include "a_primitives.hpp"
+#include "a_IGraphicsContext.hpp"
 #include <iostream>
 namespace Andromeda::Window {
+    // Defined here, where IGraphicsContext is complete, so the unique_ptr can delete it.
+    WindowManager::WindowManager() = default;
+    WindowManager::~WindowManager() = default;
+
     SDL_Surface* WindowManager::CreateSDLSurface(const char* path)
     {
         i32 w, h, channels;
@@ -39,12 +43,14 @@ namespace Andromeda::Window {
         // Without this the window is created at logical size on a scaled display, so the whole
         // UI is rendered below native resolution and looks soft / pixelated.
         windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
-        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-        g_Window = SDL_CreateWindow("Andromeda", NULL, NULL, windowFlags | SDL_WINDOW_OPENGL);
+
+        if (!m_GraphicsContext) {
+            m_OwnedContext = createGraphicsContext();
+            m_GraphicsContext = m_OwnedContext.get();
+        }
+        // The backend adds what its API needs (SDL_WINDOW_OPENGL, SDL_WINDOW_VULKAN, ...).
+        windowFlags |= static_cast<SDL_WindowFlags>(m_GraphicsContext->prepareWindowCreation());
+        g_Window = SDL_CreateWindow("Andromeda", NULL, NULL, windowFlags);
         if (!g_Window) {
             throw std::runtime_error("Failed to call SDL_CreateWindow!");
         }
@@ -52,22 +58,11 @@ namespace Andromeda::Window {
         SDL_GetWindowSizeInPixels(g_Window, &g_WindowWidth, &g_WindowHeight);
         SDL_SetWindowMinimumSize(g_Window, g_WindowWidth, g_WindowHeight);
         SDL_SetWindowIcon(g_Window, surface);
-        m_GlContext = SDL_GL_CreateContext(g_Window);
-        if (!m_GlContext) {
-            throw std::runtime_error("Failed to create SDL_GL context!");
-        }
-        glewExperimental = true;
-        GLenum err = glewInit();
-        if (err != GLEW_OK) {
-            throw std::runtime_error("Failed to call glewInit!");
-        }
-
-        if (!GLEW_ARB_gl_spirv) {
-			throw std::runtime_error("OpenGL driver does not support SPIR-V shaders. Please update your graphics drivers.");
-        }
+        m_GraphicsContext->attachWindow(g_Window);
     }
 
     void WindowManager::destroy() {
+        m_GraphicsContext->detachWindow(g_Window);
         SDL_DestroyWindow(g_Window);
         SDL_Quit();
     }

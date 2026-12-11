@@ -1,5 +1,6 @@
 #include "a_MainMenuBar.hpp"
 #include "a_EditorContext.hpp"
+#include "a_IGraphicsContext.hpp"
 #include "gui_renderer.h"
 #include "sceneSerializer.hpp"
 #include "resource_manager.h"
@@ -20,7 +21,7 @@ namespace Andromeda::Gui {
         {
             drawFileMenu(ctx);
             drawWindowMenu(ctx);
-            drawDebugMenu();
+            drawDebugMenu(ctx);
             drawInfoMenu();
             ImGui::EndMainMenuBar();
             ImGui::PopStyleVar();
@@ -53,7 +54,7 @@ namespace Andromeda::Gui {
             ImGui::EndMenu();
         }
     }
-    void MainMenuBar::drawDebugMenu()
+    void MainMenuBar::drawDebugMenu(const EditorContext& ctx)
     {
         if (ImGui::BeginMenu("Debug")) {
             const float fps = ImGui::GetIO().Framerate;
@@ -62,10 +63,13 @@ namespace Andromeda::Gui {
             ImGui::Text("Performance: %.1f FPS (%.2f ms/frame)", fps, ms);
             ImGui::Separator();
 
-            ImGui::Text("Vendor: %s", glGetString(GL_VENDOR));
-            ImGui::Text("Renderer: %s", glGetString(GL_RENDERER));
-            ImGui::Text("OpenGL Version: %s", glGetString(GL_VERSION));
-            ImGui::Text("GLSL Version: %s", glGetString(GL_SHADING_LANGUAGE_VERSION));
+            if (ctx.graphicsContext) {
+                const DeviceInfo& device = ctx.graphicsContext->getDeviceInfo();
+                ImGui::Text("Vendor: %s", device.vendor.c_str());
+                ImGui::Text("Renderer: %s", device.deviceName.c_str());
+                ImGui::Text("%s Version: %s", device.api.c_str(), device.apiVersion.c_str());
+                ImGui::Text("Shading Language: %s", device.shadingLanguage.c_str());
+            }
             ImGui::EndMenu();
         }
     }

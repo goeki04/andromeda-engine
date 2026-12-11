@@ -16,7 +16,7 @@ extern std::string g_ProjectPath;
 namespace Andromeda::Editor {
     void Editor::initEditorContext()
     {
-        assert(Window::m_GlContext && "OpenGL context is not initialized!");
+        assert(Window::g_Window && "The window is not created!");
         m_Renderer = Andromeda::SystemManager::getInstance().getSubsystem<Andromeda::Renderer>();
         assert(m_Renderer && "m_Renderer is nullptr in Editor::Start()");
         m_SceneManager = Andromeda::SystemManager::getInstance().getSubsystem<Andromeda::SceneManager>();
@@ -28,10 +28,9 @@ namespace Andromeda::Editor {
         m_EditorContext.sceneManager = m_SceneManager;
         m_EditorContext.selection = &m_Selection;
         m_EditorContext.resourceManager = rm;
-        m_EditorContext.windowContext.glslVersion = Renderer::glsl_version;
+        m_EditorContext.graphicsContext = m_Renderer->getGraphicsContext();
         m_EditorContext.assetRegistry = &rm->getAssetRegistry();
         m_EditorContext.projectSettings = &rm->getProjectSettings();
-        m_EditorContext.windowContext.glContext = Window::m_GlContext;
         m_EditorContext.windowContext.window = Window::g_Window;
         m_EditorContext.panelController = &m_GuiRenderer;
     }
@@ -240,7 +239,7 @@ namespace Andromeda::Editor {
             return;
         }
 
-        SDL_Window* currentWindow = SDL_GL_GetCurrentWindow();
+        SDL_Window* currentWindow = m_EditorContext.windowContext.window;
         const Uint32 mouseState = SDL_GetMouseState(nullptr, nullptr);
         const bool rightMouseDown = mouseState & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT);
 

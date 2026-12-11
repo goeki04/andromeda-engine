@@ -3,8 +3,12 @@
 layout (location = 0) in vec3 aPos;
 layout (location = 0) out vec3 localPos;
 
-layout(location = 0) uniform mat4 proj;
-layout(location = 4) uniform mat4 view;
+// Projection and view of the cube face being rendered; updated per face by the renderer.
+// Loose (non-block) uniforms do not exist in Vulkan, hence the block.
+layout (std140, binding = 2) uniform CubeFaceBuffer {
+    mat4 proj;
+    mat4 view;
+};
 
 void main() {
     localPos = aPos;

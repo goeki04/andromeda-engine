@@ -9,6 +9,7 @@ find_package(SDL3 REQUIRED)
 # wrappers stay free of `virtual` without leaking GL/Vulkan/DirectX headers into consumers.
 set(RENDERER_RHI_BACKEND_SOURCES "")
 set(RENDERER_RHI_BACKEND_LIBRARIES "")
+set(RENDERER_RHI_BACKEND_DEFINITIONS "")
 
 if(ANDROMEDA_GRAPHICS_API STREQUAL "OpenGL")
     find_package(glew REQUIRED)
@@ -19,8 +20,11 @@ if(ANDROMEDA_GRAPHICS_API STREQUAL "OpenGL")
         OpenGL/a_OpenGLContext.cpp
         OpenGL/a_opengl_constant_buffer.cpp
         OpenGL/a_opengl_storage_buffer.cpp
+        # ImGui's renderer backend belongs to the graphics backend; Vulkan/Metal bring their own.
+        ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_opengl3.cpp
     )
     set(RENDERER_RHI_BACKEND_LIBRARIES GLEW::GLEW)
+    set(RENDERER_RHI_BACKEND_DEFINITIONS IMGUI_IMPL_OPENGL_LOADER_CUSTOM)
 
 elseif(ANDROMEDA_GRAPHICS_API STREQUAL "Vulkan")
     message(FATAL_ERROR
@@ -49,7 +53,11 @@ endif()
 
 add_library(renderer_rhi STATIC
     ${RENDERER_RHI_BACKEND_SOURCES}
+    # The SDL3 platform backend is API-neutral, but its Init call is per API
+    # (InitForOpenGL/InitForVulkan/...), which the backend's IGraphicsContext::initGui() makes.
+    ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_sdl3.cpp
 )
+target_compile_definitions(renderer_rhi PRIVATE ${RENDERER_RHI_BACKEND_DEFINITIONS})
 
 include(${CMAKE_SOURCE_DIR}/cmake/CompileShaders.cmake)
 
@@ -84,11 +92,14 @@ target_include_directories(renderer_rhi PUBLIC
 )
 target_link_libraries(renderer_rhi PUBLIC
     sdl::sdl
-    ${RENDERER_RHI_BACKEND_LIBRARIES}
+    imgui::imgui
     glm::glm
     spirv-reflect-static
 
     definitions
 )
+# PRIVATE on purpose: code outside renderer_rhi cannot include the API headers (GL/glew.h, ...),
+# so a direct API call outside the backend fails to compile instead of creeping back in.
+target_link_libraries(renderer_rhi PRIVATE ${RENDERER_RHI_BACKEND_LIBRARIES})
 
 andromeda_group_sources_by_folder()

@@ -1,6 +1,5 @@
 find_package(SDL3 REQUIRED)
 find_package(stb REQUIRED)
-find_package(glew REQUIRED)
 
 find_package(nlohmann_json REQUIRED)
 find_package(imgui REQUIRED)
@@ -15,9 +14,10 @@ target_compile_definitions(core PRIVATE ASSET_PATH="${CMAKE_SOURCE_DIR}/assets/"
 target_link_libraries(core PUBLIC
     sdl::sdl
     stb::stb
-    GLEW::GLEW
     spdlog::spdlog
     definitions
+    # WindowManager asks the graphics backend which window it needs (IGraphicsContext).
+    renderer_rhi
 )
 
 andromeda_group_sources_by_folder()

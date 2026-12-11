@@ -120,7 +120,10 @@
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
-#include "../modules/renderer_rhi/a_graphics_base.hpp"
+// Andromeda: IMGUI_IMPL_OPENGL_LOADER_CUSTOM is set for this file - the GL functions come from GLEW,
+// which the engine's OpenGL backend initializes (OpenGLContext::attachWindow()).
+#include <GL/glew.h>
+#include "imgui.h"
 #ifndef IMGUI_DISABLE
 #include "imgui_impl_opengl3.h"
 #include <stdio.h>

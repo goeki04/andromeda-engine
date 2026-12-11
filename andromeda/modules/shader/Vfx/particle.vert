@@ -1,5 +1,12 @@
 #version 460 core
 
+// Vulkan renames the built-in (and counts from the draw's first instance).
+#ifdef VULKAN
+#define INSTANCE_ID gl_InstanceIndex
+#else
+#define INSTANCE_ID gl_InstanceID
+#endif
+
 struct Particle{
     vec4 position; //xyz = position, w = remaining lifetime
     vec4 velocity; //xyz = velocity, w = max lifetime
@@ -19,7 +26,7 @@ layout (location = 1) out float vLifeFade;
 layout (location = 2) out vec3 vColor;
 
 void main(){
-    uint index = gl_InstanceID;
+    uint index = INSTANCE_ID;
 
     vec3 worldPos = particles[index].position.xyz;
     float remainingLife = particles[index].position.w;

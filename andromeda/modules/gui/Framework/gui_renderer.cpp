@@ -1,5 +1,7 @@
 ﻿#include "gui_renderer.h"
 #include <cstdio>
+#include <cassert>
+#include "a_IGraphicsContext.hpp"
 #include <stdexcept>
 #include "imgui_internal.h"
 #include "window_manager.hpp"
@@ -90,8 +92,9 @@ namespace Andromeda::Gui {
         IMGUI_CHECKVERSION();
         ImGui::CreateContext();
         ImPlot::CreateContext();
-        ImGui_ImplSDL3_InitForOpenGL(editorContext.windowContext.window, editorContext.windowContext.glContext);
-        ImGui_ImplOpenGL3_Init(editorContext.windowContext.glslVersion);
+        m_GraphicsContext = editorContext.graphicsContext;
+        assert(m_GraphicsContext && "EditorContext::graphicsContext is not set!");
+        m_GraphicsContext->initGui(editorContext.windowContext.window);
         ImGui::StyleColorsDark();
         setFlags();
         setStyle();
@@ -136,7 +139,7 @@ namespace Andromeda::Gui {
 
     void GuiRenderer::update(EditorContext& editorContext) {
 
-        ImGui_ImplOpenGL3_NewFrame();
+        m_GraphicsContext->beginGuiFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
 
@@ -161,19 +164,13 @@ namespace Andromeda::Gui {
 
     void GuiRenderer::EndFrame(SDL_Window* window) {
         ImGui::Render();
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        m_GraphicsContext->renderGui(ImGui::GetDrawData());
         const ImGuiIO& io = ImGui::GetIO();
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
         {
-            SDL_Window* backup_current_window = SDL_GL_GetCurrentWindow();
-            const SDL_GLContext backup_current_context = SDL_GL_GetCurrentContext();
-
-            ImGui::UpdatePlatformWindows();
-            ImGui::RenderPlatformWindowsDefault();
-
-            SDL_GL_MakeCurrent(backup_current_window, backup_current_context);
+            m_GraphicsContext->renderGuiPlatformWindows();
         }
-        SDL_GL_SwapWindow(window);
+        m_GraphicsContext->present(window);
     }
 
     bool GuiRenderer::isPanelOpen(std::string_view name) const {
@@ -247,8 +244,9 @@ namespace Andromeda::Gui {
 
     void GuiRenderer::destroy() {
         ImGui::DestroyPlatformWindows();
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui_ImplSDL3_Shutdown();
+        if (m_GraphicsContext) {
+            m_GraphicsContext->shutdownGui();
+        }
         if (ImGui::GetCurrentContext()) {
             ImGui::DestroyContext();
         }

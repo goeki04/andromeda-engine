@@ -10,9 +10,7 @@
 
 #include "stb_image.h"
 #include <assimp/Importer.hpp>
-#include "OpenGL/a_opengl_upload.hpp"
 #include <assimp/postprocess.h>
-#include "OpenGL/a_GLcubemap.hpp"
 #include "a_ProjectSettingsFile.hpp"
 #include "a_Trash.hpp"
 
@@ -186,8 +184,8 @@ void ResourceManager::MapCubemapFacesLDR(CubemapData& data, const std::string& p
  * @param paths A vector containing exactly 6 file paths to the texture images.
  * * @note If the vector does not contain exactly 6 paths, the loading process
  * will be aborted and a warning will be logged to the console.
- * @warning Ensure that CubemapGL::CubemapTextureUploadGL(data) is called before
- * moving the data into the map to finalize the GPU upload.
+ * @note The faces are uploaded through IGraphicsContext::uploadCubemap() before the data is
+ * moved into the map; that also frees the CPU pixels.
  */
 void ResourceManager::loadAndStoreCubemap(const std::string& name, const std::vector<std::string>& paths) {
     constexpr i32 cubemapSizeLDR = 6;
@@ -201,7 +199,7 @@ void ResourceManager::loadAndStoreCubemap(const std::string& name, const std::ve
         }
 
         loadCubemapTexture(data);
-        CubemapGL::CubemapTextureUploadGL(data);
+        uploadCubemap(data);
         m_CubemapData[name] = std::move(data);
     }
     else
@@ -216,10 +214,8 @@ void ResourceManager::loadAndStoreCubemap(const std::string& name, const std::ve
  * The image is treated as an equirectangular panorama, commonly used for
  * Image Based Lighting (IBL) or high-quality sky boxes.
  * * @param file The full system path to the HDR/HDRI file.
- * * @note This sets the isHDR flag within CubemapData, which switches the
- * OpenGL upload process to use GL_RGB16F and GL_FLOAT for high precision.
- * @warning Ensure that CubemapGL::CubemapTextureUploadGL(data) is called before
- * moving the data into the map to finalize the GPU upload.
+ * * @note This sets the isHDR flag within CubemapData, which makes the upload create a float
+ * texture for high precision. Like the LDR overload, it uploads before moving into the map.
  */
 void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         if (stbi_is_hdr(file.c_str()))
@@ -229,11 +225,32 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
             data.texturePath.push_back(file);
 
             loadCubemapTexture(data);
-            CubemapGL::CubemapTextureUploadGL(data);
+            uploadCubemap(data);
             std::string name = Filesystem::getFileName(file);
             m_CubemapData[name] = std::move(data);
         }
 }
+
+    void ResourceManager::uploadCubemap(CubemapData& data) const
+    {
+        if (!m_GraphicsContext) {
+            A_WARN("No graphics context set, cubemap not uploaded");
+            return;
+        }
+        m_GraphicsContext->uploadCubemap(data);
+    }
+
+    void ResourceManager::uploadMesh(const u32 meshID)
+    {
+        if (!m_GraphicsContext) {
+            A_WARN("No graphics context set, mesh {} not uploaded", meshID);
+            return;
+        }
+        MeshGPUHandle& gpuHandle = m_GPUMeshes[meshID];
+        // A reload replaces the old buffers; destroying an empty handle is a no-op.
+        m_GraphicsContext->destroyMesh(gpuHandle);
+        gpuHandle = m_GraphicsContext->createMesh(m_Meshes[meshID]);
+    }
 
     GuiTextureHandle ResourceManager::getEditorIcon(const std::string& name)
     {
@@ -256,8 +273,7 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
 
         m_Meshes[id] = std::move(mesh);
 
-        MeshGPUHandle& gpuHandle = m_GPUMeshes[id];
-        createMesh(gpuHandle, m_Meshes[id]);
+        uploadMesh(id);
 
         m_MeshNames[id] = name;
         m_MeshIDbyName.emplace(name, id);
@@ -587,8 +603,7 @@ void ResourceManager::loadAndStoreCubemap(const std::string& file) {
         processNode(temp, scene, rootNode, Filesystem::getDirectory(path));
 
         m_Meshes[id] = std::move(temp);
-        destroyMesh(m_GPUMeshes[id]);
-        createMesh(m_GPUMeshes[id], m_Meshes[id]);
+        uploadMesh(id);
 
         // Only now is the mesh fully valid on both sides, so this is the earliest point at
         // which anything derived from it may be rebuilt. Listeners get the id and nothing

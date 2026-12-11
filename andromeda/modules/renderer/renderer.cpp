@@ -5,9 +5,7 @@
 #include "a_math.hpp"
 #include "scene.hpp"
 #include "a_event_manager.hpp"
-#include "OpenGL/a_GLcubemap.hpp"
 #include "a_primitiveGenerator.hpp"
-#include "OpenGL/a_opengl_upload.hpp"
 #include "a_shader_generated.hpp"
 #include "a_clearFlags.hpp"
 #include "a_colors.hpp"
@@ -16,6 +14,26 @@
 #include "a_AssetPreviewRenderer.hpp"
 using namespace Andromeda::ECS;
 namespace Andromeda {
+
+    namespace {
+        /** @brief UBO binding of CubeFaceBuffer in equirect.vert. */
+        constexpr u32 kCubeFaceBinding = 2;
+        /** @brief UBO binding of roughnessBuffer in prefilter.frag. */
+        constexpr u32 kRoughnessBinding = 1;
+
+        /** @brief 90 degree FOV projection used when rendering each cube face during baking. */
+        const mat4 cubeProjection = amath::perspective(amath::radians(90.0f), 1.0f, 0.1f, 10.0f);
+        /** @brief The six view matrices (+X, -X, +Y, -Y, +Z, -Z) used to render into a cubemap. */
+        const mat4 cubeViews[] =
+        {
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(1.0f,  0.0f,  0.0f), vec3(0.0f, -1.0f,  0.0f)),
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(-1.0f,  0.0f,  0.0f), vec3(0.0f, -1.0f,  0.0f)),
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(0.0f,  1.0f,  0.0f), vec3(0.0f,  0.0f,  1.0f)),
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(0.0f, -1.0f,  0.0f), vec3(0.0f,  0.0f, -1.0f)),
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(0.0f,  0.0f,  1.0f), vec3(0.0f, -1.0f,  0.0f)),
+           amath::lookAt(vec3(0.0f, 0.0f, 0.0f), vec3(0.0f,  0.0f, -1.0f), vec3(0.0f, -1.0f,  0.0f))
+        };
+    }
 
     void Renderer::setGraphicsContext(IGraphicsContext* context)
     {
@@ -43,6 +61,8 @@ namespace Andromeda {
         m_OutlineUBO.initialize(sizeof(Generated::OutlineParamsBuffer));
 
         m_pbrMaterialUBO.initialize(sizeof(Generated::pbrMaterial));
+        m_CubeFaceUBO.initialize(sizeof(Generated::CubeFaceBuffer));
+        m_RoughnessUBO.initialize(sizeof(Generated::roughnessBuffer));
         m_AssetPreviewRenderer = std::make_unique<AssetPreviewRenderer>(m_RenderContext, m_ResourceManager, &m_FrameConstants);
         m_FileChangedListerID = EventManager::getInstance().AddEventListener<MeshReloaded>([this](const MeshReloaded& event)
         {
@@ -71,24 +91,15 @@ namespace Andromeda {
         environmentMap.type = TextureType::Cubemap;
         environmentMap.minFilter = FilterModeMin::Trillinear;
         environmentMap.magFilter = FilterModeMag::Linear;
-        CubemapGL::AllocateCubemapTexture(m_RenderContext,&m_EnvironmentCubemap, environmentMap);
+        m_RenderContext->allocateCubemap(m_EnvironmentCubemap, environmentMap, false);
 
         u32 hdrMapID = m_ResourceManager->m_CubemapData["citrus_orchard_road_puresky_4k"].textureID;
         Mesh cubeMesh;
         PrimitiveGenerator::generateCube(cubeMesh);
 
-        createMesh(cubemapGpuHandle, cubeMesh);
+        cubemapGpuHandle = m_RenderContext->createMesh(cubeMesh);
 
-        ShaderProgramHandle equirectangularHandle = m_ResourceManager->loadShaderRHI(m_RenderContext, "equirectangular_Shader", SHADER_PATH "equirect.vert", SHADER_PATH "equirect.frag");
-        CubemapGL::ConvertEquiretangularToCubemap(
-            m_RenderContext, equirectangularHandle,
-            hdrMapID,
-            m_BakingBuffer.get(),
-            m_EnvironmentCubemap.textureID,
-            [&]() {
-                m_RenderContext->drawIndexed(cubemapGpuHandle.vao, 36);
-            }
-        );
+        equirectangularToCubemapBaking(hdrMapID);
 
         m_RenderContext->bindTextureCube(0,m_EnvironmentCubemap);
         m_RenderContext->generateMipmap(TextureType::Cubemap);
@@ -151,6 +162,44 @@ namespace Andromeda {
         });
     }
 
+    void Renderer::setCubeFace(const u32 faceIndex)
+    {
+        Generated::CubeFaceBuffer faceData{};
+        faceData.proj = cubeProjection;
+        faceData.view = cubeViews[faceIndex];
+        m_CubeFaceUBO.setData(&faceData, sizeof(Generated::CubeFaceBuffer));
+        m_CubeFaceUBO.bind(kCubeFaceBinding);
+    }
+
+    void Renderer::equirectangularToCubemapBaking(const u32 hdrTextureID)
+    {
+        ShaderProgramHandle equirectangularHandle = m_ResourceManager->loadShaderRHI(m_RenderContext, "equirectangular_Shader", SHADER_PATH "equirect.vert", SHADER_PATH "equirect.frag");
+
+        RenderPassSpecs specs;
+        specs.rasterizerMode = RasterizerMode::Fill;
+        specs.depthTest = true;
+        specs.depthFunction = DepthFunc::LEqual;
+        specs.cullMode = CullMode::None;
+        m_RenderContext->setRenderPassSpecs(specs);
+        m_RenderContext->bindShaderProgram(equirectangularHandle);
+        // equirect.frag samples the panorama at binding 0.
+        const TextureBinding panorama{ .apiID = hdrTextureID, .slot = 0 };
+        m_RenderContext->bindTextures({ &panorama, 1 });
+
+        m_RenderContext->setViewport(0, 0, 512, 512);
+        m_RenderContext->bindFramebuffer(m_BakingBuffer.get());
+        for (u32 i = 0; i < 6; ++i) {
+            setCubeFace(i);
+            m_RenderContext->attachCubemapFace(i, m_EnvironmentCubemap.textureID);
+            m_RenderContext->clear(ClearFlags::Color | ClearFlags::Depth);
+            m_RenderContext->drawIndexed(cubemapGpuHandle.vao, 36);
+        }
+
+        m_RenderContext->unbindFramebuffer();
+        RenderPassSpecs resetSpecs;
+        m_RenderContext->setRenderPassSpecs(resetSpecs);
+    }
+
     void Renderer::prefilterCubemapBaking(){
         ShaderProgramHandle prefilterMapHandle = m_ResourceManager->loadShaderRHI(m_RenderContext,"Prefilter_Shader", SHADER_PATH "equirect.vert", SHADER_PATH "PBR/prefilter.frag");
         RenderPassSpecs prefilterSpecs;
@@ -159,8 +208,6 @@ namespace Andromeda {
         m_RenderContext->setRenderPassSpecs(prefilterSpecs);
         
         m_RenderContext->bindShaderProgram(prefilterMapHandle);
-        m_RenderContext->setParameter(prefilterMapHandle, "environmentMap", 0);
-        m_RenderContext->setParameter(prefilterMapHandle, "proj", CubemapGL::cubeProjection);
         m_RenderContext->bindTextureCube(0, m_EnvironmentCubemap);
         m_RenderContext->bindFramebuffer(m_BakingBuffer.get());
         u32 maxMipLevels = 5;
@@ -170,11 +217,15 @@ namespace Andromeda {
             u32 mipHeight = 128 * std::pow(0.5, mip);
             
             m_RenderContext->setViewport(0,0, mipWidth, mipHeight);
-            float roughness = static_cast<float>(mip) / static_cast<float>(maxMipLevels - 1);
-            m_RenderContext->setParameter(prefilterMapHandle, "roughness", roughness);
+            // roughness lives in a UBO (roughnessBuffer). Setting it by name, as before, found no
+            // uniform location, so every mip was baked with the same roughness.
+            Generated::roughnessBuffer roughnessData{};
+            roughnessData.roughness = static_cast<float>(mip) / static_cast<float>(maxMipLevels - 1);
+            m_RoughnessUBO.setData(&roughnessData, sizeof(Generated::roughnessBuffer));
+            m_RoughnessUBO.bind(kRoughnessBinding);
 
             for (u32 i = 0; i < 6; ++i) {
-                m_RenderContext->setParameter(prefilterMapHandle, "view", CubemapGL::cubeViews[i]);
+                setCubeFace(i);
                 m_RenderContext->framebufferTexture2D(i,m_PrefilterMap,mip);
                 m_RenderContext->clear(ClearFlags::Color);
                 m_RenderContext->drawIndexed(cubemapGpuHandle.vao, 36);
@@ -196,7 +247,7 @@ namespace Andromeda {
         irradianceSampler.type = TextureType::Cubemap;
         irradianceSampler.minFilter = FilterModeMin::Linear;
         irradianceSampler.magFilter = FilterModeMag::Linear;
-        CubemapGL::AllocateCubemapTexture(m_RenderContext, &m_IrradianceCubemap, irradianceSampler);
+        m_RenderContext->allocateCubemap(m_IrradianceCubemap, irradianceSampler, false);
 
         m_PrefilterMap.height = 128;
         m_PrefilterMap.width = 128;
@@ -204,17 +255,16 @@ namespace Andromeda {
         prefilterSampler.type = TextureType::Cubemap;
         prefilterSampler.minFilter = FilterModeMin::Trillinear;
         prefilterSampler.magFilter = FilterModeMag::Linear;
-        CubemapGL::AllocateCubemapTextureWithMipmap(m_RenderContext, &m_PrefilterMap, prefilterSampler);
+        m_RenderContext->allocateCubemap(m_PrefilterMap, prefilterSampler, true);
 
         ShaderProgramHandle irradianceShaderHandle = m_ResourceManager->loadShaderRHI(m_RenderContext, "Irradiance_Shader", SHADER_PATH "equirect.vert", SHADER_PATH "irradiance.frag");
         m_RenderContext->bindShaderProgram(irradianceShaderHandle);
         m_RenderContext->bindTextureCube(0,m_EnvironmentCubemap);
 
-        m_RenderContext->setParameter(irradianceShaderHandle, "proj", CubemapGL::cubeProjection);
         m_RenderContext->setViewport(0,0,32,32);
         m_RenderContext->bindFramebuffer(m_BakingBuffer.get());
         for (u32 i = 0; i < 6; ++i) {
-            m_RenderContext->setParameter(irradianceShaderHandle, "view", CubemapGL::cubeViews[i]);
+            setCubeFace(i);
             m_RenderContext->attachCubemapFace(i, m_IrradianceCubemap.textureID);
             m_RenderContext->clear(ClearFlags::Color | ClearFlags::Depth, vec4(0.0f, 0.0f, 0.0f, 1.0f));
             m_RenderContext->drawIndexed(cubemapGpuHandle.vao, 36);
@@ -225,41 +275,6 @@ namespace Andromeda {
         RenderPassSpecs resetSpecs;
         m_RenderContext->setRenderPassSpecs(resetSpecs);
     }
-    /// <summary>
-    /// TODO: remove this api specific function and add uvs to the mesh class
-    /// </summary>
-    unsigned int quadVAO = 0; ///< VAO of the screen-space quad used for full-screen passes (e.g., BRDF LUT baking); lazily created on the first renderQuad () call.
-    unsigned int quadVBO; ///< VBO backing quadVAO's position + UV vertex attributes.
-
-    /**
-     * @brief Draws a full-screen quad (position + UV) with a triangle strip, lazily creating its VAO/VBO on first call.
-     * @details Used by passes that need to run a shader over every pixel of the current render
-     *          target without real scene geometry (e.g., the BRDF LUT integration pass in @c brdfLUTBaking()).
-     */
-    void renderQuad()
-    {
-        if (quadVAO == 0)
-        {
-            float quadVertices[] = {
-                -1.0f,  1.0f, 0.0f, 0.0f, 1.0f,
-                -1.0f, -1.0f, 0.0f, 0.0f, 0.0f,
-                 1.0f,  1.0f, 0.0f, 1.0f, 1.0f,
-                 1.0f, -1.0f, 0.0f, 1.0f, 0.0f,
-            };
-            glGenVertexArrays(1, &quadVAO);
-            glGenBuffers(1, &quadVBO);
-            glBindVertexArray(quadVAO);
-            glBindBuffer(GL_ARRAY_BUFFER, quadVBO);
-            glBufferData(GL_ARRAY_BUFFER, sizeof(quadVertices), &quadVertices, GL_STATIC_DRAW);
-            glEnableVertexAttribArray(0);
-            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), static_cast<void*>(nullptr));
-            glEnableVertexAttribArray(1);
-            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), reinterpret_cast<void*>(3 * sizeof(float)));
-        }
-        glBindVertexArray(quadVAO);
-        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-        glBindVertexArray(0);
-    }
     void Renderer::brdfLUTBaking() {
         
         RenderPassSpecs specs;
@@ -267,7 +282,8 @@ namespace Andromeda {
         specs.depthTest = false;
         m_RenderContext->setRenderPassSpecs(specs);
 
-        ShaderProgramHandle brdfShaderHandle = m_ResourceManager->loadShaderRHI(m_RenderContext, "BRDF_Shader", SHADER_PATH "PBR/brdf.vert", SHADER_PATH "PBR/brdf.frag");
+        // outline.vert is a fullscreen triangle with 0..1 TexCoords, all brdf.frag needs.
+        ShaderProgramHandle brdfShaderHandle = m_ResourceManager->loadShaderRHI(m_RenderContext, "BRDF_Shader", SHADER_PATH "outline.vert", SHADER_PATH "PBR/brdf.frag");
         
         SamplerState brdfSampler;
         brdfSampler.type = TextureType::Texture2D;
@@ -287,7 +303,7 @@ namespace Andromeda {
         m_RenderContext->framebufferTexture2D(m_BrdfLUTTexture, 0);
         m_RenderContext->bindShaderProgram(brdfShaderHandle);
         m_RenderContext->clear(ClearFlags::Color);
-        renderQuad();
+        m_RenderContext->drawArrays(m_CubeVao, 3);
         m_RenderContext->unbindTexture();
         m_RenderContext->bindFramebuffer(nullptr);
 
@@ -579,7 +595,7 @@ namespace Andromeda {
                     }
                 }
                 else {
-                    A_WARN("material or vao missing for entity {}", e);
+                 //   A_WARN("material or vao missing for entity {}", e);
                 }
             }
         }
@@ -688,9 +704,7 @@ namespace Andromeda {
     }
 
     void Renderer::createCubemapTexture(CubemapData& data) {
-        if (AndromedaGXAPI::OpenGL == m_Api) {
-            CubemapGL::CubemapTextureUploadGL(data);
-        }
+        m_RenderContext->uploadCubemap(data);
     }
 
     Texture Renderer::getFinalSceneViewportTexture() const

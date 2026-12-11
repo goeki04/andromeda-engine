@@ -5,6 +5,7 @@
 #include "a_rhi_constant_buffer.hpp"
 #include "a_texture.hpp"
 #include "GL/Glew.h"
+#include <SDL3/SDL_video.h>
 namespace Andromeda {
     class SamplerState;
     struct CubemapData;
@@ -18,9 +19,56 @@ namespace Andromeda {
      */
     class OpenGLContext : public IGraphicsContext {
     public:
-    public:
+        /** @brief Requests an OpenGL 4.6 core context with 4x MSAA and returns SDL_WINDOW_OPENGL. */
+        u64 prepareWindowCreation() override;
+
+        /**
+         * @brief Creates the GL context for @p window, makes it current and loads GLEW.
+         * @throws std::runtime_error If the context cannot be created, GLEW fails to load, or the
+         *         driver lacks ARB_gl_spirv (all shaders are loaded as SPIR-V).
+         */
+        void attachWindow(SDL_Window* window) override;
+
+        void detachWindow(SDL_Window* window) override {};
+
+        /** @brief Swaps the window's back buffer. */
+        void present(SDL_Window* window) override;
+
+        /** @brief ImGui_ImplSDL3_InitForOpenGL + ImGui_ImplOpenGL3_Init. */
+        void initGui(SDL_Window* window) override;
+
+        /** @brief ImGui_ImplOpenGL3_Shutdown + ImGui_ImplSDL3_Shutdown. */
+        void shutdownGui() override;
+
+        /** @brief ImGui_ImplOpenGL3_NewFrame. */
+        void beginGuiFrame() override;
+
+        /** @brief ImGui_ImplOpenGL3_RenderDrawData. */
+        void renderGui(ImDrawData* drawData) override;
+
+        /**
+         * @brief Renders ImGui's platform windows.
+         * @details Each platform window renders with its own GL context, so the main window's
+         *          context is made current again afterwards.
+         */
+        void renderGuiPlatformWindows() override;
+
+        /** @brief Uploads the mesh into a VAO/VBO/EBO triple (see a_opengl_upload.cpp). */
+        MeshGPUHandle createMesh(const Mesh& mesh) override;
+
+        /** @brief Deletes the mesh's VAO/VBO/EBO. */
+        void destroyMesh(MeshGPUHandle& mesh) override;
+
+        /** @brief HDR: GL_RGB16F 2D texture, LDR: GL_RGB cubemap; frees the CPU pixels afterwards. */
+        void uploadCubemap(CubemapData& data) override;
+
+        /** @brief Allocates six GL_RGB16F faces (plus mips if requested) and applies @p state. */
+        void allocateCubemap(CubemapData& data, const SamplerState& state, bool withMipmaps) override;
+
         /**
          * @brief Creates a shader program from vertex and fragment shader source files.
+         * @details Compiled from GLSL text at runtime, not loaded as SPIR-V - see the comment in
+         *          compileOpenGLShader() for why.
          * @param vertSrc Path to the vertex shader source file.
          * @param fragSrc Path to the fragment shader source file.
          * @return A ShaderProgramHandle identifying the created program.
@@ -361,8 +409,12 @@ namespace Andromeda {
          */
 		void drawInstanced(DrawMode mode, u32 vertexCount, u32 instanceCount, u32 firstVertex) override;
     private:
+        /** @brief Reads GL_VENDOR, GL_RENDERER, GL_VERSION and GL_SHADING_LANGUAGE_VERSION (needs a current context). */
+        [[nodiscard]] static DeviceInfo queryDeviceInfo();
+
         RenderPassSpecs m_CurrentSpecs; ///< Pipeline state (culling, depth test, blend, rasterizer mode) applied by the last setRenderPassSpecs() call.
         bool m_IsFirstContextInit = true; ///< Guards one-time global GL state setup in initRenderContext().
         VertexInputHandle m_AttributelessVAO{};
+        SDL_GLContext m_GLContext = nullptr; ///< Created in attachWindow(); stays alive until process exit.
     };
 }

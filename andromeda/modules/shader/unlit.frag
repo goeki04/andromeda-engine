@@ -6,20 +6,20 @@ layout(location = 0) in vec3 normal;
 layout(location = 1) in vec2 texCoords;
 layout(location = 2) in vec3 color;
 
-struct DirLight {
-    vec3 color;
-    vec3 direction;
+// Loose (non-block) uniforms do not exist in Vulkan, hence the block.
+layout (std140, binding = 2) uniform UnlitLightBuffer {
+    vec3 sunColor;
+    vec3 sunDirection;
+    vec3 ambientLight;
 };
-layout(location = 0) uniform DirLight sunLight;
-layout(location = 2) uniform vec3 ambientLight;
 layout(binding = 0) uniform sampler2D textureSampler;
 
 void main() {
     vec3 norm = normalize(normal);
-    vec3 lightDir = normalize(-sunLight.direction);
+    vec3 lightDir = normalize(-sunDirection);
     
     float diff = max(dot(norm, lightDir), 0.0);
-    vec3 diffcolor = diff * sunLight.color;
+    vec3 diffcolor = diff * sunColor;
     vec3 light = ambientLight + diffcolor;
     
     vec4 texColor = texture(textureSampler, texCoords);

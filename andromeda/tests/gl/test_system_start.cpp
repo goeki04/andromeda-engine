@@ -6,7 +6,11 @@
 #include "resource_manager.h"
 #include "renderer.h"
 #include "scene.hpp"
+#include "a_IGraphicsContext.hpp"
 using namespace Andromeda;
+
+// The subsystems get their graphics context injected the same way main.cpp does it. Without one,
+// the ResourceManager skips every GPU upload and the bake would run on empty textures.
 
 class SubsystemStartTest : public ::testing::Test {
 protected:
@@ -38,6 +42,8 @@ TEST_F(SubsystemStartTest, CheckWindowManager) {
 TEST_F(SubsystemStartTest, CheckResourceManager) {
     std::cout << "[ STEP ] Initializing ResourceManager..." << std::endl;
     Andromeda::ResourceManager resourceManager;
+    const auto graphicsContext = createGraphicsContext();
+    resourceManager.setGraphicsContext(graphicsContext.get());
 
     ASSERT_NO_THROW({
         resourceManager.start();
@@ -51,9 +57,12 @@ TEST_F(SubsystemStartTest, CheckRenderer) {
 
     auto& manager = Andromeda::SystemManager::getInstance();
 
+    const auto graphicsContext = createGraphicsContext();
     ResourceManager rm;
     Andromeda::SceneManager sm;
     Renderer renderer;
+    rm.setGraphicsContext(graphicsContext.get());
+    renderer.setGraphicsContext(graphicsContext.get());
 
     manager.addSubsystem(&rm);
     manager.addSubsystem(&sm);
@@ -70,11 +79,15 @@ TEST_F(SubsystemStartTest, CheckRenderer) {
 TEST_F(SubsystemStartTest, CheckEditor) {
     std::cout << "[ STEP ] Initializing Editor..." << std::endl;
     auto& manager = SystemManager::getInstance();
+    const auto graphicsContext = createGraphicsContext();
     Editor::Editor editor;
     Renderer renderer;
     ResourceManager rm;
     Andromeda::SceneManager sm;
     Window::WindowManager wm;
+    wm.setGraphicsContext(graphicsContext.get());
+    rm.setGraphicsContext(graphicsContext.get());
+    renderer.setGraphicsContext(graphicsContext.get());
     manager.addSubsystem(&wm);
     manager.addSubsystem(&rm);
     manager.addSubsystem(&sm);

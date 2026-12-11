@@ -44,7 +44,7 @@ namespace Andromeda::Gui {
          * @brief Finalizes the ImGui draw data and presents it, handling multi-viewport platform windows.
          * @param window The main SDL window to present to.
          */
-        static void EndFrame(SDL_Window* window);
+        void EndFrame(SDL_Window* window);
 
         /** @brief Shuts down ImGui and releases panel/UI resources. */
         void destroy();
@@ -55,6 +55,8 @@ namespace Andromeda::Gui {
          * @details Called at the end of init(), before the first frame reads the ini.
          */
         void registerPanelSettings();
+
+        IGraphicsContext* m_GraphicsContext = nullptr; ///< Backend that renders the GUI; set in init().
 
     public:
 

@@ -25,8 +25,8 @@ namespace Andromeda::Gui{
     private:
         /** @brief Renders the "File" menu (e.g. open project, save/load scene, exit). */
         static void drawFileMenu(EditorContext& ctx);
-        /** @brief Renders the "Debug" menu (e.g. diagnostic toggles). */
-        static void drawDebugMenu();
+        /** @brief Renders the "Debug" menu (frame time and graphics device information). */
+        static void drawDebugMenu(const EditorContext& ctx);
         /** @brief Renders the "Info" menu (e.g. version, links, about). */
         static void drawInfoMenu();
         /** @brief Renders the "Window" menu, toggling panel visibility via the panel controller. */

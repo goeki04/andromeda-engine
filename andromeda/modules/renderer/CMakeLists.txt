@@ -1,5 +1,4 @@
 find_package(glm REQUIRED)
-find_package(glew REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(imgui REQUIRED)
 add_library(renderer STATIC

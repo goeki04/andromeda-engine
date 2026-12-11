@@ -1,20 +1,20 @@
 #include "a_opengl_upload.hpp"
 #include "GL/glew.h"
-#include "a_opengl_handles.hpp"
+#include "a_rhi_types.hpp"
 #include "a_geometry.hpp"
 namespace Andromeda {
     void createMesh(MeshGPUHandle& glMesh,const Mesh& mesh)
     {
         glGenVertexArrays(1, &glMesh.vao.apiID);
-        glGenBuffers(1, &glMesh.vbo);
-        glGenBuffers(1, &glMesh.ebo);
+        glGenBuffers(1, &glMesh.vertexBuffer);
+        glGenBuffers(1, &glMesh.indexBuffer);
         glBindVertexArray(glMesh.vao.apiID);
-        glBindBuffer(GL_ARRAY_BUFFER, glMesh.vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, glMesh.vertexBuffer);
         glBufferData(GL_ARRAY_BUFFER,
             mesh.vertexbuffer.size() * sizeof(Vertex),
             mesh.vertexbuffer.empty() ? nullptr : mesh.vertexbuffer.data(),
             GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glMesh.ebo);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, glMesh.indexBuffer);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER,
             mesh.indexBuffer.size() * sizeof(u32),
             mesh.indexBuffer.empty() ? nullptr : mesh.indexBuffer.data(),
@@ -35,11 +35,11 @@ namespace Andromeda {
 
     void destroyMesh(MeshGPUHandle& glMesh) {
         glDeleteVertexArrays(1, &glMesh.vao.apiID);
-        glDeleteBuffers(1, &glMesh.vbo);
-        glDeleteBuffers(1, &glMesh.ebo);
+        glDeleteBuffers(1, &glMesh.vertexBuffer);
+        glDeleteBuffers(1, &glMesh.indexBuffer);
         glMesh.vao = {};
-        glMesh.vbo = 0;
-        glMesh.ebo = 0;
+        glMesh.vertexBuffer = 0;
+        glMesh.indexBuffer = 0;
         glMesh.indexCount = 0;
     }
 }
