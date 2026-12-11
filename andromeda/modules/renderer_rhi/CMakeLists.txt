@@ -27,11 +27,28 @@ if(ANDROMEDA_GRAPHICS_API STREQUAL "OpenGL")
     set(RENDERER_RHI_BACKEND_DEFINITIONS IMGUI_IMPL_OPENGL_LOADER_CUSTOM)
 
 elseif(ANDROMEDA_GRAPHICS_API STREQUAL "Vulkan")
-    message(FATAL_ERROR
-        "ANDROMEDA_GRAPHICS_API=Vulkan was selected, but modules/renderer_rhi has no Vulkan "
-        "backend yet (only modules/renderer_rhi/OpenGL/ is implemented). Add "
-        "modules/renderer_rhi/Vulkan/*.cpp implementing ConstantBufferImpl/FramebufferImpl/etc. "
-        "and list them here before building with Vulkan.")
+    find_package(VulkanHeaders REQUIRED)
+    find_package(VulkanLoader REQUIRED)
+    find_package(VulkanMemoryAllocator REQUIRED)
+
+    set(RENDERER_RHI_BACKEND_SOURCES
+        Vulkan/a_VulkanContext.cpp
+        Vulkan/buffer/a_vulkan_constant_buffer.cpp
+        Vulkan/buffer/a_vulkan_storage_buffer.cpp
+        Vulkan/buffer/a_vulkan_framebuffer.cpp
+        Vulkan/instance/a_vulkan_instance.cpp
+        Vulkan/instance/a_vulkan_debug.cpp
+        Vulkan/device/a_vulkan_logical_device.cpp
+        Vulkan/device/a_vulkan_physical_device.cpp
+        Vulkan/device/a_vulkan_allocator.cpp
+        ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_vulkan.cpp
+    )
+
+    set(RENDERER_RHI_BACKEND_LIBRARIES
+        Vulkan::Headers
+        Vulkan::Loader
+        GPUOpen::VulkanMemoryAllocator
+    )
 
 elseif(ANDROMEDA_GRAPHICS_API STREQUAL "DirectX")
     message(FATAL_ERROR
