@@ -5,6 +5,7 @@
 #include "instance/a_vulkan_debug.hpp"
 #include "device/a_vulkan_physical_device.hpp"
 #include "device/a_vulkan_allocator.hpp"
+#include "swapchain/a_vulkan_swapchain.hpp"
 namespace Andromeda {
     /**
      * @class VulkanContext
@@ -27,13 +28,16 @@ namespace Andromeda {
         VkDebugUtilsMessengerEXT m_DebugMessenger = VK_NULL_HANDLE; ///< VK_NULL_HANDLE without VK_EXT_debug_utils.
         QueueFamilyIndices m_QueueFamilyIndices; ///< Filled in attachWindow() once the physical device is chosen.
         VmaAllocator m_Allocator = VK_NULL_HANDLE; ///< GPU memory for buffers and images; VK_NULL_HANDLE without a device.
+        Swapchain m_Swapchain; ///< Images shown in the window; handle is VK_NULL_HANDLE outside attachWindow()/detachWindow().
 
         ~VulkanContext(){
-            // Reverse creation order: the allocator before the device whose memory it manages, the
-            // device before the instance it was created from, the messenger before the instance it
-            // belongs to.
+            // Reverse creation order: the swapchain and the allocator before the device they belong
+            // to, the device before the instance it was created from, the messenger before the
+            // instance it belongs to.
             if (m_LogicalDevice != VK_NULL_HANDLE) {
                 vkDeviceWaitIdle(m_LogicalDevice); // The GPU must be done with everything first.
+                // Normally already gone in detachWindow(); this only catches a missing detach.
+                destroySwapchain(m_LogicalDevice,m_Swapchain);
                 vmaDestroyAllocator(m_Allocator);  // Accepts VK_NULL_HANDLE.
                 vkDestroyDevice(m_LogicalDevice, nullptr);
             }

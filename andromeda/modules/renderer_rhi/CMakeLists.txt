@@ -41,6 +41,7 @@ elseif(ANDROMEDA_GRAPHICS_API STREQUAL "Vulkan")
         Vulkan/device/a_vulkan_logical_device.cpp
         Vulkan/device/a_vulkan_physical_device.cpp
         Vulkan/device/a_vulkan_allocator.cpp
+        Vulkan/swapchain/a_vulkan_swapchain.cpp
         ${CMAKE_SOURCE_DIR}/bindings/imgui_impl_vulkan.cpp
     )
 

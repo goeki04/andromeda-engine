@@ -38,8 +38,6 @@ namespace Andromeda {
 
     void VulkanContext::attachWindow(SDL_Window* window)
     {
-        // Next: instance (+ validation layer and debug messenger), surface, physical/logical
-        // device, VMA allocator, swapchain.
         m_Instance = createVulkanInstance();
         m_DebugMessenger = createDebugMessenger(m_Instance);
 
@@ -63,9 +61,32 @@ namespace Andromeda {
 
         m_Allocator = createVmaAllocator(m_Instance, m_PhysicalDevice, m_LogicalDevice);
         A_INFO("VMA allocator created");
+
+        // Pixel size, not SDL_GetWindowSize(): with SDL_WINDOW_HIGH_PIXEL_DENSITY the logical
+        // size is smaller than the real pixels on a scaled display.
+        int pixelWidth = 0;
+        int pixelHeight = 0;
+        SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+
+        const SwapchainContext swapchainContext{
+            .pixelWidth = static_cast<u32>(pixelWidth),
+            .pixelHeight = static_cast<u32>(pixelHeight),
+            .physicalDevice = m_PhysicalDevice,
+            .device = m_LogicalDevice,
+            .surface = m_Surface,
+            .indices = m_QueueFamilyIndices,
+        };
+        m_Swapchain = createSwapchain(swapchainContext);
+        A_INFO("Vulkan swapchain created ({}x{}, format {})", m_Swapchain.extent.width,
+               m_Swapchain.extent.height, static_cast<i32>(m_Swapchain.imageFormat));
     }
 
     void VulkanContext::detachWindow(SDL_Window* window) {
+       // The swapchain presents into the surface, so it has to go first.
+       if (m_Swapchain.handle != VK_NULL_HANDLE) {
+           vkDeviceWaitIdle(m_LogicalDevice); // No image may still be in use.
+           destroySwapchain(m_LogicalDevice,m_Swapchain);
+       }
        if (m_Surface != VK_NULL_HANDLE) {
            SDL_Vulkan_DestroySurface(m_Instance, m_Surface, nullptr);
            m_Surface = VK_NULL_HANDLE;
