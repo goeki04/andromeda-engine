@@ -6,6 +6,7 @@
 #include "device/a_vulkan_physical_device.hpp"
 #include "device/a_vulkan_allocator.hpp"
 #include "swapchain/a_vulkan_swapchain.hpp"
+#include "commands/a_vulkan_commands.hpp"
 namespace Andromeda {
     /**
      * @class VulkanContext
@@ -29,13 +30,18 @@ namespace Andromeda {
         QueueFamilyIndices m_QueueFamilyIndices; ///< Filled in attachWindow() once the physical device is chosen.
         VmaAllocator m_Allocator = VK_NULL_HANDLE; ///< GPU memory for buffers and images; VK_NULL_HANDLE without a device.
         Swapchain m_Swapchain; ///< Images shown in the window; handle is VK_NULL_HANDLE outside attachWindow()/detachWindow().
+        VkCommandPool m_CommandPool = VK_NULL_HANDLE; ///< Graphics family; owns m_CommandBuffers.
+        std::vector<VkCommandBuffer> m_CommandBuffers; ///< One per frame in flight; freed with m_CommandPool.
 
         ~VulkanContext(){
-            // Reverse creation order: the swapchain and the allocator before the device they belong
-            // to, the device before the instance it was created from, the messenger before the
-            // instance it belongs to.
+            // Reverse creation order: the command pool, swapchain and allocator before the device
+            // they belong to, the device before the instance it was created from, the messenger
+            // before the instance it belongs to.
             if (m_LogicalDevice != VK_NULL_HANDLE) {
                 vkDeviceWaitIdle(m_LogicalDevice); // The GPU must be done with everything first.
+                // Also frees the command buffers; tied to the device, not the window.
+                vkDestroyCommandPool(m_LogicalDevice, m_CommandPool, nullptr); // Accepts VK_NULL_HANDLE.
+                m_CommandBuffers.clear();
                 // Normally already gone in detachWindow(); this only catches a missing detach.
                 destroySwapchain(m_LogicalDevice,m_Swapchain);
                 vmaDestroyAllocator(m_Allocator);  // Accepts VK_NULL_HANDLE.

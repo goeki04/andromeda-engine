@@ -79,6 +79,10 @@ namespace Andromeda {
         m_Swapchain = createSwapchain(swapchainContext);
         A_INFO("Vulkan swapchain created ({}x{}, format {})", m_Swapchain.extent.width,
                m_Swapchain.extent.height, static_cast<i32>(m_Swapchain.imageFormat));
+
+        m_CommandPool = createCommandPool(m_LogicalDevice, m_QueueFamilyIndices.graphics.value());
+        m_CommandBuffers = allocateCommandBuffers(m_LogicalDevice, m_CommandPool, kMaxFramesInFlight);
+        A_INFO("Vulkan command pool created ({} command buffers)", m_CommandBuffers.size());
     }
 
     void VulkanContext::detachWindow(SDL_Window* window) {
